@@ -27,6 +27,7 @@ Thêm thư viện thì luôn dùng `npx expo install <tên-thư-viện>`, để 
 | `yarn apk` | Build APK release đã ký, ra file `android/app/build/outputs/apk/release/app-release.apk`. |
 | `yarn apk:install` | Cài APK release lên máy ảo đang chạy. Cũng có thể kéo thả file APK vào cửa sổ máy ảo. |
 | `yarn typecheck` | Kiểm tra lỗi kiểu TypeScript. |
+| `yarn test` | Chạy test luật và AI (thư mục `tests/`), bằng `node:test` có sẵn trong Node. |
 
 ## Ký app (keystore)
 

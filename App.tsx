@@ -1,20 +1,18 @@
+import { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { MenuScreen } from './src/MenuScreen';
+import type { GameDefinition } from './src/games/registry';
 
 export default function App() {
+  const [game, setGame] = useState<GameDefinition | null>(null);
+  const Game = game?.Component;
+
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
+    <SafeAreaProvider>
+      {Game ? <Game onExit={() => setGame(null)} /> : <MenuScreen onOpen={setGame} />}
       <StatusBar style="auto" />
-    </View>
+    </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

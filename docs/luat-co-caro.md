@@ -71,8 +71,12 @@ Một dãy đủ 5 quân nhưng bị chặn cả hai đầu thì không bao gi�
 - **3×3:** tìm kiếm minimax hết toàn bộ cây nước đi. Ở mức Khó, máy chơi hoàn hảo và không bao giờ thua. Ở mức Dễ và Trung bình, máy thỉnh thoảng chọn nước ngẫu nhiên.
 - **15×15:**
   - Chỉ xét các ô trống cách những quân đã có trên bàn tối đa 2 ô.
-  - Chấm điểm theo các thế: 5 quân, 4 mở, 4 bị chặn một đầu, 3 mở, 2 mở... Hàm đánh giá phải **tuân theo luật chặn hai đầu**: dãy bị chặn cả hai đầu thì không có giá trị.
-  - Thứ tự ưu tiên của máy: nếu đi một nước là thắng thì đi ngay. Nếu đối phương sắp thắng thì chặn. Còn lại thì tìm kiếm alpha-beta trên các ô ứng viên.
+  - Chấm điểm từng ô theo các thế mà nước đi đó tạo ra trên 4 hướng: 5 quân, 4 mở, 4 bị chặn một đầu, 3 mở, 3 bị chặn, 2... cộng thêm điểm cho thế kép (hai đường bốn, bốn + ba mở, hai đường ba mở). Điểm của ô = điểm tấn công + 0,85 × điểm phòng thủ (điểm nếu đối phương đặt vào đó). Hàm chấm điểm **tuân theo luật chặn hai đầu**: dãy bị chặn cả hai đầu thì không có giá trị.
+  - Thứ tự ưu tiên của máy: nếu đi một nước là thắng thì đi ngay. Nếu đối phương sắp thắng thì chặn. Còn lại thì theo độ khó:
+    - **Dễ:** chọn ngẫu nhiên trong 4 nước điểm cao nhất (coi nhẹ phòng thủ), và có 25% khả năng bỏ sót nước chặn.
+    - **Trung bình:** chọn nước điểm cao nhất.
+    - **Khó:** tìm chuỗi đánh bốn liên tục dẫn tới thắng (VCF) và đi theo nếu có. Nếu không có thì xét 10 nước điểm cao nhất, bỏ các nước để đối phương có chuỗi VCF, ưu tiên nước không để đối phương có thế kép. Khi tìm VCF, đối phương được phòng thủ bằng cả cách chặn ở đầu dãy (để dãy bị chặn hai đầu), không chỉ đặt vào ô thắng.
+  - Tự đấu 20 ván (đổi bên mỗi ván): Khó thắng Trung bình 7, thua 4, hòa 9. Trung bình thắng Dễ 9/10. Thời gian nghĩ tối đa khoảng 0,2 giây mỗi nước trên máy tính.
 
 ## 7. Kiểm thử
 

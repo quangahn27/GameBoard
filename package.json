@@ -18,6 +18,7 @@
     "react-native-worklets": "0.13.3"
   },
   "devDependencies": {
+    "@types/node": "^22",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   },
@@ -27,7 +28,8 @@
     "native:android": "expo prebuild --platform android --clean",
     "apk": "cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a",
     "apk:install": "adb install -r android/app/build/outputs/apk/release/app-release.apk",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --no-warnings --test \"tests/**/*.test.ts\""
   },
   "private": true
 }
