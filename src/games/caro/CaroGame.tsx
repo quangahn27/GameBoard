@@ -19,7 +19,7 @@ import {
 } from './engine';
 import { OMark, XMark } from './pieces';
 import type { GameProps } from '../registry';
-import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler, RulesNote } from '../../ui/components';
+import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler, BoardFrame, BOARD_FRAME, RulesNote, StatusPlate } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
 
 interface Settings {
@@ -149,7 +149,6 @@ function addResult(score: Score, result: CaroResult | null, sideOfA: Player): Sc
 }
 
 function CaroPlay({ settings, onBack }: { settings: Settings; onBack: () => void }) {
-  const t = useTheme();
   const config = CARO_MODES[settings.mode];
   const vsAI = settings.opponent === 'ai';
   const nameA = vsAI ? 'Bạn' : 'Người 1';
@@ -257,22 +256,19 @@ function CaroPlay({ settings, onBack }: { settings: Settings; onBack: () => void
         right={<CaroPlayer name={nameB} side={other(sideOfA)} wins={score.b} active={!r && state.turn !== sideOfA} />}
       />
 
-      <Text
-        style={[styles.status, { color: r ? t.primary : t.text }, r && { fontWeight: '700' }]}
-        accessibilityLiveRegion="polite"
-      >
-        {status}
-      </Text>
+      <StatusPlate text={status} highlight={!!r} />
 
       <View
         style={styles.boardArea}
         onLayout={(e) => {
           const { width, height } = e.nativeEvent.layout;
-          setBoardWidth(Math.floor(Math.min(width - 16, height)));
+          setBoardWidth(Math.floor(Math.min(width - 16, height) - 2 * BOARD_FRAME));
         }}
       >
         {boardWidth > 0 ? (
-          <CaroBoard state={state} width={boardWidth} disabled={thinking || !!r} onPressCell={onPressCell} />
+          <BoardFrame>
+            <CaroBoard state={state} width={boardWidth} disabled={thinking || !!r} onPressCell={onPressCell} />
+          </BoardFrame>
         ) : null}
       </View>
 
@@ -309,7 +305,6 @@ function CaroPlayer({ name, side, wins, active }: { name: string; side: Player; 
 
 const styles = StyleSheet.create({
   setup: { padding: 16, paddingTop: 4 },
-  status: { textAlign: 'center', fontSize: 17, marginTop: 14, marginBottom: 6, paddingHorizontal: 16 },
   boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
   controls: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
   flex: { flex: 1 },

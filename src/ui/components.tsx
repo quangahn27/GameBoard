@@ -63,6 +63,42 @@ function grainPaths(w: number, h: number): string[] {
   return paths;
 }
 
+/** Độ dày khung gỗ quanh bàn cờ (mỗi cạnh, tính cả viền trong). Trừ 2 lần giá trị này khi tính cỡ bàn. */
+export const BOARD_FRAME = 12;
+
+/** Khung gỗ bao quanh bàn cờ. */
+export function BoardFrame({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <WoodPanel radius={10} style={styles.frame}>
+      <View style={[styles.frameInner, { borderColor: t.woodGrain }]}>{children}</View>
+    </WoodPanel>
+  );
+}
+
+/** Dòng trạng thái ván (lượt đi, kết quả) trong khung nhỏ; `sub` là dòng phụ bên dưới. */
+export function StatusPlate({ text, sub, highlight }: { text: string; sub?: string | null; highlight?: boolean }) {
+  const t = useTheme();
+  return (
+    <View
+      style={[
+        styles.status,
+        { backgroundColor: t.surface, borderColor: highlight ? t.primary : t.border },
+        highlight && { borderWidth: 2 },
+      ]}
+    >
+      <Text
+        style={[styles.statusText, { color: highlight ? t.primary : t.text }, highlight && { fontWeight: '700' }]}
+        numberOfLines={2}
+        accessibilityLiveRegion="polite"
+      >
+        {text}
+      </Text>
+      {sub ? <Text style={[styles.statusSub, { color: t.textMuted }]}>{sub}</Text> : null}
+    </View>
+  );
+}
+
 /** Khung chú thích luật chơi trên màn hình thiết lập ván. */
 export function RulesNote({ children }: { children: ReactNode }) {
   const t = useTheme();
@@ -102,10 +138,10 @@ export function PlayerCard({
       style={[
         styles.player,
         { backgroundColor: t.surface, borderColor: active ? accent : t.border },
-        active && { borderWidth: 2 },
+        active && styles.playerActive,
       ]}
     >
-      {icon}
+      <View style={[styles.playerIcon, { backgroundColor: t.surfaceAlt }]}>{icon}</View>
       <Text style={[styles.playerName, { color: t.text }]} numberOfLines={1}>
         {name}
       </Text>
@@ -300,13 +336,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    height: 52,
+    borderRadius: 14,
+    paddingHorizontal: 8,
+    height: 58,
   },
-  playerName: { flex: 1, fontSize: 16, fontWeight: '600' },
-  playerWins: { fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  playerActive: { borderWidth: 2.5, elevation: 3 },
+  playerIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  playerName: { flex: 1, fontSize: 17, fontWeight: '700', fontFamily: SERIF },
+  playerWins: { fontSize: 24, fontWeight: '700', fontFamily: SERIF, fontVariant: ['tabular-nums'] },
   draws: { alignItems: 'center', minWidth: 36 },
-  drawsNum: { fontSize: 18, fontWeight: '600' },
-  drawsLabel: { fontSize: 12 },
+  drawsNum: { fontSize: 19, fontWeight: '700', fontFamily: SERIF },
+  drawsLabel: { fontSize: 12, fontFamily: SERIF },
+  frame: { padding: BOARD_FRAME - 1.5, elevation: 6 },
+  frameInner: { borderWidth: 1.5 },
+  status: {
+    alignSelf: 'center',
+    marginTop: 12,
+    marginHorizontal: 16,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    minWidth: '60%',
+  },
+  statusText: { fontSize: 17, fontFamily: SERIF, textAlign: 'center' },
+  statusSub: { fontSize: 13, marginTop: 2, textAlign: 'center' },
 });

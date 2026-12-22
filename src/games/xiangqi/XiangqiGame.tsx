@@ -19,7 +19,7 @@ import {
 } from './engine';
 import { XiangqiBoard, XiangqiPiece } from './XiangqiBoard';
 import type { GameProps } from '../registry';
-import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler, RulesNote } from '../../ui/components';
+import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler, BoardFrame, BOARD_FRAME, RulesNote, StatusPlate } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
 
 interface Settings {
@@ -323,36 +323,30 @@ function XiangqiPlay({ settings, onBack }: { settings: Settings; onBack: () => v
         }
       />
 
-      <Text
-        style={[styles.status, { color: result ? t.primary : t.text }, result && { fontWeight: '700' }]}
-        accessibilityLiveRegion="polite"
-      >
-        {status}
-      </Text>
-      <Text style={[styles.lastMove, { color: t.textMuted }]}>
-        {last ? `Nước vừa đi: ${SIDE_NAME[lastBy]} ${last.text}` : ' '}
-      </Text>
+      <StatusPlate text={status} highlight={!!result} sub={last ? `Nước vừa đi: ${SIDE_NAME[lastBy]} ${last.text}` : ' '} />
 
       <View
         style={styles.boardArea}
         onLayout={(e) => {
           const { width, height } = e.nativeEvent.layout;
           // Bàn cao 10 ô, rộng 9 ô.
-          setBoardWidth(Math.floor(Math.min(width - 16, (height * 9) / 10)));
+          setBoardWidth(Math.floor(Math.min(width - 16 - 2 * BOARD_FRAME, ((height - 2 * BOARD_FRAME) * 9) / 10)));
         }}
       >
         {boardWidth > 0 ? (
-          <XiangqiBoard
-            cells={cells}
-            orientation={orientation}
-            width={boardWidth}
-            selected={selected}
-            targets={targets}
-            lastMove={last ? { from: moveFrom(last.move), to: moveTo(last.move) } : null}
-            checkSquare={inCheck && (pos.b[kingSquare] & 7) === KING ? kingSquare : null}
-            disabled={thinking || !!result}
-            onSquare={onSquare}
-          />
+          <BoardFrame>
+            <XiangqiBoard
+              cells={cells}
+              orientation={orientation}
+              width={boardWidth}
+              selected={selected}
+              targets={targets}
+              lastMove={last ? { from: moveFrom(last.move), to: moveTo(last.move) } : null}
+              checkSquare={inCheck && (pos.b[kingSquare] & 7) === KING ? kingSquare : null}
+              disabled={thinking || !!result}
+              onSquare={onSquare}
+            />
+          </BoardFrame>
         ) : null}
       </View>
 
@@ -379,8 +373,6 @@ function XiangqiPlay({ settings, onBack }: { settings: Settings; onBack: () => v
 
 const styles = StyleSheet.create({
   setup: { padding: 16, paddingTop: 4 },
-  status: { textAlign: 'center', fontSize: 17, marginTop: 12, paddingHorizontal: 16 },
-  lastMove: { textAlign: 'center', fontSize: 14, marginTop: 2 },
   boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 },
   controls: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
   flex: { flex: 1 },

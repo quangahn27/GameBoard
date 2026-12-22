@@ -6,7 +6,7 @@ import { ChessBoard, PieceIcon } from './ChessBoard';
 import { type ChessResult, type Color, START_FEN, boardResult, checkedKingSquare, movesFrom, other } from './rules';
 import { type Difficulty, type SimpleMove, chooseChessMove, evaluateForSideToMove } from './search';
 import type { GameProps } from '../registry';
-import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler, RulesNote } from '../../ui/components';
+import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler, BoardFrame, BOARD_FRAME, RulesNote, StatusPlate } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
 
 interface Settings {
@@ -313,32 +313,29 @@ function ChessPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
         }
       />
 
-      <Text
-        style={[styles.status, { color: result ? t.primary : t.text }, result && { fontWeight: '700' }]}
-        accessibilityLiveRegion="polite"
-      >
-        {status}
-      </Text>
+      <StatusPlate text={status} highlight={!!result} />
 
       <View
         style={styles.boardArea}
         onLayout={(e) => {
           const { width, height } = e.nativeEvent.layout;
-          setBoardWidth(Math.floor(Math.min(width - 16, height)));
+          setBoardWidth(Math.floor(Math.min(width - 16, height) - 2 * BOARD_FRAME));
         }}
       >
         {boardWidth > 0 ? (
-          <ChessBoard
-            board={chess.board()}
-            orientation={orientation}
-            width={boardWidth}
-            selected={selected}
-            targets={targets}
-            lastMove={last ? { from: last.from, to: last.to } : null}
-            checkSquare={checkedKingSquare(chess)}
-            disabled={thinking || !!result}
-            onSquare={onSquare}
-          />
+          <BoardFrame>
+            <ChessBoard
+              board={chess.board()}
+              orientation={orientation}
+              width={boardWidth}
+              selected={selected}
+              targets={targets}
+              lastMove={last ? { from: last.from, to: last.to } : null}
+              checkSquare={checkedKingSquare(chess)}
+              disabled={thinking || !!result}
+              onSquare={onSquare}
+            />
+          </BoardFrame>
         ) : null}
       </View>
 
@@ -419,7 +416,6 @@ function PromotionPicker({
 
 const styles = StyleSheet.create({
   setup: { padding: 16, paddingTop: 4 },
-  status: { textAlign: 'center', fontSize: 17, marginTop: 14, marginBottom: 6, paddingHorizontal: 16 },
   boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
   controls: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
   flex: { flex: 1 },
