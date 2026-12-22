@@ -125,10 +125,28 @@ Perft là số thế cờ đạt được sau N nửa nước, tính từ thế 
 | --- | --- | --- | --- | --- |
 | Số nút | 20 | 400 | 8 902 | 197 281 |
 
-## 10. Giá trị quân (khởi điểm cho hàm đánh giá của AI)
+## 10. AI
 
-Tốt 1, Mã 3, Tượng 3, Xe 5, Hậu 9. Vua không tính điểm. Sẽ cộng thêm điểm theo vị trí đứng của quân.
+- Luật và trạng thái ván dùng `chess.js` (`src/games/chess/rules.ts`). Riêng AI dùng bộ sinh nước riêng, bàn 0x88 (`src/games/chess/search.ts`), vì `chess.js` quá chậm cho tìm kiếm (khoảng 15 nghìn nút/giây so với vài triệu). Bộ sinh nước này được kiểm bằng perft trên 5 thế cờ chuẩn và đối chiếu từng nước với `chess.js` ở hơn 3 000 thế cờ ngẫu nhiên.
+- Giá trị quân: Tốt 100, Mã 300, Tượng 320, Xe 500, Hậu 900 (centipawn), cộng điểm theo vị trí đứng của quân. Vua có bảng điểm riêng cho tàn cuộc.
+- Tìm kiếm: alpha-beta, sâu dần theo thời gian, tìm tiếp các nước ăn quân ở cuối (quiescence), xếp nước theo ăn quân giá trị cao trước, nước "killer" và lịch sử. Bị chiếu thì xét sâu thêm 1 nước. Thế cờ lặp lại hoặc đủ 100 ply theo luật 50 nước tính là hòa.
+- Độ khó:
+  | Mức | Độ sâu | Thời gian tối đa | Nhiễu ngẫu nhiên |
+  | --- | --- | --- | --- |
+  | Dễ | 1 nước | 0,3 giây | ±150 centipawn |
+  | Trung bình | 3 nước | 0,8 giây | ±20 centipawn |
+  | Khó | không giới hạn | 1,5 giây | không |
+- Phong cấp: AI xét cả 4 quân.
+- Nhận hòa: máy tìm nông để chấm thế cờ, đồng ý khi điểm của máy không quá +50 centipawn.
+- Tự đấu: Khó thắng Trung bình 6/6 ván (mỗi nước Khó chỉ nghĩ 0,3 giây), Khó thắng Dễ ở cả hai màu.
 
-## 11. Thuật ngữ cho giao diện
+## 11. Giao diện
+
+- Chạm quân để chọn, các ô đi được hiện chấm (ô ăn quân hiện vòng tròn), chạm ô đích để đi. Nhập thành: chạm Vua rồi chạm ô đích của Vua hoặc chạm Xe.
+- Tô sáng nước vừa đi, ô đang chọn, và Vua đang bị chiếu (màu đỏ).
+- Chơi với máy: bên của bạn nằm ở phía dưới bàn. Hai người: Trắng ở dưới.
+- Hai bên đổi màu quân sau mỗi ván, giống cờ caro.
+
+## 12. Thuật ngữ cho giao diện
 
 Vua, Hậu, Xe, Tượng, Mã, Tốt · chiếu · chiếu hết · hết nước đi (pat) · nhập thành · bắt tốt qua đường · phong cấp · hòa · đề nghị hòa · xin thua · lặp lại thế cờ · luật 50 nước · hết giờ

@@ -1,8 +1,63 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode, useEffect } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from './theme';
+
+/** Bắt nút Back của Android. `handler` trả về true nghĩa là đã xử lý. Nên bọc trong useCallback. */
+export function useBackHandler(handler: () => boolean) {
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', handler);
+    return () => sub.remove();
+  }, [handler]);
+}
+
+/** Thẻ người chơi: biểu tượng quân, tên, số ván thắng; viền màu khi tới lượt. */
+export function PlayerCard({
+  name,
+  icon,
+  wins,
+  active,
+  accent,
+}: {
+  name: string;
+  icon: ReactNode;
+  wins: number;
+  active: boolean;
+  accent: string;
+}) {
+  const t = useTheme();
+  return (
+    <View
+      style={[
+        styles.player,
+        { backgroundColor: t.surface, borderColor: active ? accent : t.border },
+        active && { borderWidth: 2 },
+      ]}
+    >
+      {icon}
+      <Text style={[styles.playerName, { color: t.text }]} numberOfLines={1}>
+        {name}
+      </Text>
+      <Text style={[styles.playerWins, { color: t.text }]}>{wins}</Text>
+    </View>
+  );
+}
+
+/** Hàng tỉ số: hai thẻ người chơi, số ván hòa ở giữa. */
+export function ScoreRow({ left, right, draws }: { left: ReactNode; right: ReactNode; draws: number }) {
+  const t = useTheme();
+  return (
+    <View style={styles.scoreRow}>
+      {left}
+      <View style={styles.draws}>
+        <Text style={[styles.drawsNum, { color: t.textMuted }]}>{draws}</Text>
+        <Text style={[styles.drawsLabel, { color: t.textMuted }]}>hòa</Text>
+      </View>
+      {right}
+    </View>
+  );
+}
 
 /** Khung màn hình: nền, chừa vùng tai thỏ/thanh điều hướng, thanh tiêu đề có nút quay lại. */
 export function Screen({
@@ -158,4 +213,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   segmentText: { fontSize: 15 },
+  scoreRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8 },
+  player: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    height: 52,
+  },
+  playerName: { flex: 1, fontSize: 16, fontWeight: '600' },
+  playerWins: { fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  draws: { alignItems: 'center', minWidth: 36 },
+  drawsNum: { fontSize: 18, fontWeight: '600' },
+  drawsLabel: { fontSize: 12 },
 });

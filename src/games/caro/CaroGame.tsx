@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg from 'react-native-svg';
 
 import { chooseMove, type Difficulty } from './ai';
@@ -19,7 +19,7 @@ import {
 } from './engine';
 import { OMark, XMark } from './pieces';
 import type { GameProps } from '../registry';
-import { Button, Screen, Segmented } from '../../ui/components';
+import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
 
 interface Settings {
@@ -53,13 +53,6 @@ export function CaroGame({ onExit }: GameProps) {
       onBack={onExit}
     />
   );
-}
-
-function useBackHandler(handler: () => boolean) {
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', handler);
-    return () => sub.remove();
-  }, [handler]);
 }
 
 // ───────────────────────────── Thiết lập ván ─────────────────────────────
@@ -267,14 +260,11 @@ function CaroPlay({ settings, onBack }: { settings: Settings; onBack: () => void
 
   return (
     <Screen title={title} onBack={leave}>
-      <View style={styles.scoreRow}>
-        <PlayerCard name={nameA} side={sideOfA} wins={score.a} active={!r && state.turn === sideOfA} />
-        <View style={styles.draws}>
-          <Text style={[styles.drawsNum, { color: t.textMuted }]}>{score.draws}</Text>
-          <Text style={[styles.drawsLabel, { color: t.textMuted }]}>hòa</Text>
-        </View>
-        <PlayerCard name={nameB} side={other(sideOfA)} wins={score.b} active={!r && state.turn !== sideOfA} />
-      </View>
+      <ScoreRow
+        draws={score.draws}
+        left={<CaroPlayer name={nameA} side={sideOfA} wins={score.a} active={!r && state.turn === sideOfA} />}
+        right={<CaroPlayer name={nameB} side={other(sideOfA)} wins={score.b} active={!r && state.turn !== sideOfA} />}
+      />
 
       <Text
         style={[styles.status, { color: r ? t.primary : t.text }, r && { fontWeight: '700' }]}
@@ -315,48 +305,21 @@ function CaroPlay({ settings, onBack }: { settings: Settings; onBack: () => void
   );
 }
 
-function PlayerCard({ name, side, wins, active }: { name: string; side: Player; wins: number; active: boolean }) {
+function CaroPlayer({ name, side, wins, active }: { name: string; side: Player; wins: number; active: boolean }) {
   const t = useTheme();
   const color = side === 'X' ? t.x : t.o;
-  return (
-    <View
-      style={[
-        styles.player,
-        { backgroundColor: t.surface, borderColor: active ? color : t.border },
-        active && { borderWidth: 2 },
-      ]}
-    >
-      <Svg width={28} height={28}>
-        {side === 'X' ? <XMark x={0} y={0} size={28} color={color} /> : <OMark x={0} y={0} size={28} color={color} />}
-      </Svg>
-      <Text style={[styles.playerName, { color: t.text }]} numberOfLines={1}>
-        {name}
-      </Text>
-      <Text style={[styles.playerWins, { color: t.text }]}>{wins}</Text>
-    </View>
+  const icon = (
+    <Svg width={28} height={28}>
+      {side === 'X' ? <XMark x={0} y={0} size={28} color={color} /> : <OMark x={0} y={0} size={28} color={color} />}
+    </Svg>
   );
+  return <PlayerCard name={name} icon={icon} wins={wins} active={active} accent={color} />;
 }
 
 const styles = StyleSheet.create({
   setup: { padding: 16, paddingTop: 4 },
   rules: { borderRadius: 12, padding: 14, marginBottom: 20 },
   rulesText: { fontSize: 14, lineHeight: 20 },
-  scoreRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8 },
-  player: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    height: 52,
-  },
-  playerName: { flex: 1, fontSize: 16, fontWeight: '600' },
-  playerWins: { fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  draws: { alignItems: 'center', minWidth: 36 },
-  drawsNum: { fontSize: 18, fontWeight: '600' },
-  drawsLabel: { fontSize: 12 },
   status: { textAlign: 'center', fontSize: 17, marginTop: 14, marginBottom: 6, paddingHorizontal: 16 },
   boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
   controls: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },

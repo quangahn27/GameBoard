@@ -4,6 +4,8 @@ import { Text, View } from 'react-native';
 import Svg from 'react-native-svg';
 
 import { CaroGame } from './caro/CaroGame';
+import { ChessGame } from './chess/ChessGame';
+import { PieceIcon } from './chess/ChessBoard';
 import { OMark, XMark } from './caro/pieces';
 import { useTheme } from '../ui/theme';
 
@@ -53,8 +55,9 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'chess',
     title: 'Cờ vua',
-    subtitle: 'Luật FIDE',
-    Icon: ({ size }) => <GlyphIcon size={size} glyph="♞" color={useTheme().text} />,
+    subtitle: 'Luật FIDE, chơi với máy hoặc 2 người',
+    Icon: ({ size }) => <PieceIcon code="wN" size={size} />,
+    Component: ChessGame,
   },
   {
     id: 'xiangqi',

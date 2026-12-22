@@ -17,6 +17,13 @@ export interface Theme {
   winCell: string;
   x: string;
   o: string;
+  sqLight: string;
+  sqDark: string;
+  /** Lớp phủ (có độ trong) cho ô đang chọn / nước vừa đi / Vua bị chiếu / chấm nước đi. */
+  sqSelected: string;
+  sqLastMove: string;
+  sqCheck: string;
+  moveHint: string;
 }
 
 const light: Theme = {
@@ -36,6 +43,12 @@ const light: Theme = {
   winCell: '#BFE3C6',
   x: '#1E5BD8',
   o: '#D7263D',
+  sqLight: '#EEE2C8',
+  sqDark: '#B08B5E',
+  sqSelected: 'rgba(47, 93, 80, 0.45)',
+  sqLastMove: 'rgba(230, 200, 60, 0.45)',
+  sqCheck: 'rgba(215, 38, 61, 0.65)',
+  moveHint: 'rgba(31, 27, 22, 0.28)',
 };
 
 const dark: Theme = {
@@ -55,6 +68,12 @@ const dark: Theme = {
   winCell: '#2D5A38',
   x: '#79A6FF',
   o: '#FF7A88',
+  sqLight: '#D9C7A3',
+  sqDark: '#8A6A45',
+  sqSelected: 'rgba(127, 195, 174, 0.55)',
+  sqLastMove: 'rgba(230, 200, 60, 0.4)',
+  sqCheck: 'rgba(255, 90, 100, 0.7)',
+  moveHint: 'rgba(15, 12, 8, 0.35)',
 };
 
 export function useTheme(): Theme {
