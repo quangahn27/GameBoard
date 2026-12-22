@@ -19,7 +19,7 @@ import {
 } from './engine';
 import { XiangqiBoard, XiangqiPiece } from './XiangqiBoard';
 import type { GameProps } from '../registry';
-import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler } from '../../ui/components';
+import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler, RulesNote } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
 
 interface Settings {
@@ -52,7 +52,6 @@ function XiangqiSetup({
   onStart: () => void;
   onBack: () => void;
 }) {
-  const t = useTheme();
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => onChange({ ...settings, [k]: v });
   useBackHandler(
     useCallback(() => {
@@ -95,13 +94,9 @@ function XiangqiSetup({
             />
           </>
         ) : null}
-        <View style={[styles.rules, { backgroundColor: t.surfaceAlt }]}>
-          <Text style={[styles.rulesText, { color: t.textMuted }]}>
-            Hết nước đi là thua, kể cả khi không bị chiếu. Chiếu mãi bị xử thua; các kiểu lặp nước khác xử hòa. Tự
-            động hòa khi cả hai bên hết Xe, Mã, Pháo, Tốt, hoặc 50 nước mỗi bên không ăn quân. Hai bên đổi màu
-            quân sau mỗi ván.
-          </Text>
-        </View>
+        <RulesNote>
+          Hết nước đi là thua, kể cả khi không bị chiếu. Chiếu mãi bị xử thua; các kiểu lặp nước khác xử hòa. Tự động hòa khi cả hai bên hết Xe, Mã, Pháo, Tốt, hoặc 50 nước mỗi bên không ăn quân. Hai bên đổi màu quân sau mỗi ván.
+        </RulesNote>
         <Button label="Bắt đầu" variant="primary" onPress={onStart} />
       </ScrollView>
     </Screen>
@@ -384,8 +379,6 @@ function XiangqiPlay({ settings, onBack }: { settings: Settings; onBack: () => v
 
 const styles = StyleSheet.create({
   setup: { padding: 16, paddingTop: 4 },
-  rules: { borderRadius: 12, padding: 14, marginBottom: 20 },
-  rulesText: { fontSize: 14, lineHeight: 20 },
   status: { textAlign: 'center', fontSize: 17, marginTop: 12, paddingHorizontal: 16 },
   lastMove: { textAlign: 'center', fontSize: 14, marginTop: 2 },
   boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 },

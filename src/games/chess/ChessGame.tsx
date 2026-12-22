@@ -6,7 +6,7 @@ import { ChessBoard, PieceIcon } from './ChessBoard';
 import { type ChessResult, type Color, START_FEN, boardResult, checkedKingSquare, movesFrom, other } from './rules';
 import { type Difficulty, type SimpleMove, chooseChessMove, evaluateForSideToMove } from './search';
 import type { GameProps } from '../registry';
-import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler } from '../../ui/components';
+import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler, RulesNote } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
 
 interface Settings {
@@ -40,7 +40,6 @@ function ChessSetup({
   onStart: () => void;
   onBack: () => void;
 }) {
-  const t = useTheme();
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => onChange({ ...settings, [k]: v });
   useBackHandler(
     useCallback(() => {
@@ -83,12 +82,9 @@ function ChessSetup({
             />
           </>
         ) : null}
-        <View style={[styles.rules, { backgroundColor: t.surfaceAlt }]}>
-          <Text style={[styles.rulesText, { color: t.textMuted }]}>
-            Luật FIDE. Tự động xử hòa khi hết nước đi (pat), không đủ quân để chiếu hết, lặp lại thế cờ 3 lần,
-            hoặc 50 nước không ăn quân và không đi Tốt. Hai bên đổi màu quân sau mỗi ván.
-          </Text>
-        </View>
+        <RulesNote>
+          Luật FIDE. Tự động xử hòa khi hết nước đi (pat), không đủ quân để chiếu hết, lặp lại thế cờ 3 lần, hoặc 50 nước không ăn quân và không đi Tốt. Hai bên đổi màu quân sau mỗi ván.
+        </RulesNote>
         <Button label="Bắt đầu" variant="primary" onPress={onStart} />
       </ScrollView>
     </Screen>
@@ -423,8 +419,6 @@ function PromotionPicker({
 
 const styles = StyleSheet.create({
   setup: { padding: 16, paddingTop: 4 },
-  rules: { borderRadius: 12, padding: 14, marginBottom: 20 },
-  rulesText: { fontSize: 14, lineHeight: 20 },
   status: { textAlign: 'center', fontSize: 17, marginTop: 14, marginBottom: 6, paddingHorizontal: 16 },
   boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
   controls: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },

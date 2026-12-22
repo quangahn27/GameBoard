@@ -1,8 +1,78 @@
-import { type ReactNode, useEffect } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode, useEffect, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-import { useTheme } from './theme';
+import { SERIF, useTheme } from './theme';
+
+/** Tấm gỗ: nền chuyển màu và vân gỗ vẽ bằng SVG, nội dung nằm phía trên. */
+export function WoodPanel({
+  children,
+  style,
+  radius = 14,
+}: {
+  children?: ReactNode;
+  style?: ViewStyle | ViewStyle[];
+  radius?: number;
+}) {
+  const t = useTheme();
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  return (
+    <View
+      style={[{ borderRadius: radius, overflow: 'hidden', backgroundColor: t.wood }, style]}
+      onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+    >
+      {size.w > 0 ? (
+        <Svg style={StyleSheet.absoluteFill} width={size.w} height={size.h} pointerEvents="none">
+          <Defs>
+            <LinearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor={t.woodLight} />
+              <Stop offset="1" stopColor={t.wood} />
+            </LinearGradient>
+          </Defs>
+          <Rect width={size.w} height={size.h} fill="url(#wood)" />
+          {grainPaths(size.w, size.h).map((d, i) => (
+            <Path
+              key={i}
+              d={d}
+              stroke={t.woodGrain}
+              strokeOpacity={i % 3 === 0 ? 0.28 : 0.16}
+              strokeWidth={i % 4 === 0 ? 1.6 : 1}
+              fill="none"
+            />
+          ))}
+        </Svg>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+/** Các đường vân gỗ nằm ngang, uốn nhẹ; cố định theo kích thước để không nhấp nháy khi vẽ lại. */
+function grainPaths(w: number, h: number): string[] {
+  const n = Math.max(3, Math.round(h / 9));
+  const paths: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const y = ((i + 0.5) * h) / n;
+    const a = 3 + ((i * 7) % 5);
+    const dir = i % 2 ? 1 : -1;
+    const y1 = y + dir * a;
+    const y2 = y - dir * a * 0.7;
+    paths.push(`M0 ${y.toFixed(1)} C${(w * 0.3).toFixed(1)} ${y1.toFixed(1)} ${(w * 0.6).toFixed(1)} ${y2.toFixed(1)} ${w} ${(y + dir).toFixed(1)}`);
+  }
+  return paths;
+}
+
+/** Khung chú thích luật chơi trên màn hình thiết lập ván. */
+export function RulesNote({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.rules, { backgroundColor: t.surface, borderColor: t.border, borderLeftColor: t.wood }]}>
+      <Text style={[styles.rulesTitle, { color: t.text }]}>Luật chơi</Text>
+      <Text style={[styles.rulesText, { color: t.textMuted }]}>{children}</Text>
+    </View>
+  );
+}
 
 /** Bắt nút Back của Android. `handler` trả về true nghĩa là đã xử lý. Nên bọc trong useCallback. */
 export function useBackHandler(handler: () => boolean) {
@@ -65,7 +135,7 @@ export function Screen({
   onBack,
   children,
 }: {
-  title: string;
+  title?: string;
   onBack?: () => void;
   children: ReactNode;
 }) {
@@ -78,6 +148,7 @@ export function Screen({
         { backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom + 8 },
       ]}
     >
+      {title !== undefined ? (
       <View style={styles.header}>
         {onBack ? (
           <Pressable
@@ -94,6 +165,7 @@ export function Screen({
           {title}
         </Text>
       </View>
+      ) : null}
       {children}
     </View>
   );
@@ -123,11 +195,14 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         { backgroundColor: bg, borderColor: variant === 'primary' ? bg : t.border },
+        variant === 'primary' && styles.buttonPrimary,
         (pressed || disabled) && { opacity: disabled ? 0.4 : 0.7 },
         style,
       ]}
     >
-      <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
+      <Text style={[styles.buttonText, { color: fg }, variant === 'primary' && styles.buttonPrimaryText]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -148,7 +223,7 @@ export function Segmented<T extends string>({
   return (
     <View style={styles.segmentBlock}>
       <Text style={[styles.segmentLabel, { color: t.textMuted }]}>{label}</Text>
-      <View style={[styles.segment, { backgroundColor: t.surfaceAlt }]}>
+      <View style={[styles.segment, { backgroundColor: t.surfaceAlt, borderColor: t.border }]}>
         {options.map((o) => {
           const active = o.value === value;
           return (
@@ -159,13 +234,13 @@ export function Segmented<T extends string>({
               accessibilityState={{ selected: active }}
               style={[
                 styles.segmentItem,
-                active && { backgroundColor: t.surface, borderColor: t.border },
+                active && { backgroundColor: t.primary, borderColor: t.primary },
               ]}
             >
               <Text
                 style={[
                   styles.segmentText,
-                  { color: active ? t.text : t.textMuted },
+                  { color: active ? t.primaryText : t.textMuted },
                   active && { fontWeight: '600' },
                 ]}
               >
@@ -189,7 +264,7 @@ const styles = StyleSheet.create({
   },
   back: { width: 36, height: 40, justifyContent: 'center' },
   backText: { fontSize: 36, lineHeight: 40, fontWeight: '300' },
-  title: { fontSize: 22, fontWeight: '700', flex: 1 },
+  title: { fontSize: 23, fontWeight: '700', flex: 1, fontFamily: SERIF },
   button: {
     minHeight: 48,
     paddingHorizontal: 16,
@@ -199,9 +274,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: { fontSize: 16, fontWeight: '600' },
+  buttonPrimary: { minHeight: 52, elevation: 3 },
+  buttonPrimaryText: { fontSize: 17, fontFamily: SERIF, fontWeight: '700', letterSpacing: 0.5 },
   segmentBlock: { marginBottom: 20 },
-  segmentLabel: { fontSize: 14, marginBottom: 8 },
-  segment: { flexDirection: 'row', borderRadius: 12, padding: 4, gap: 4 },
+  segmentLabel: { fontSize: 15, marginBottom: 8, fontFamily: SERIF, fontWeight: '700' },
+  segment: { flexDirection: 'row', borderRadius: 12, padding: 4, gap: 4, borderWidth: 1 },
   segmentItem: {
     flex: 1,
     minHeight: 44,
@@ -213,6 +290,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   segmentText: { fontSize: 15 },
+  rules: { borderRadius: 12, borderWidth: 1, borderLeftWidth: 4, padding: 14, marginBottom: 20 },
+  rulesTitle: { fontSize: 15, fontFamily: SERIF, fontWeight: '700', marginBottom: 4 },
+  rulesText: { fontSize: 14, lineHeight: 21 },
   scoreRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8 },
   player: {
     flex: 1,

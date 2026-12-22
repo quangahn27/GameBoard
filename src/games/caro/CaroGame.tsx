@@ -19,7 +19,7 @@ import {
 } from './engine';
 import { OMark, XMark } from './pieces';
 import type { GameProps } from '../registry';
-import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler } from '../../ui/components';
+import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler, RulesNote } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
 
 interface Settings {
@@ -68,7 +68,6 @@ function CaroSetup({
   onStart: () => void;
   onBack: () => void;
 }) {
-  const t = useTheme();
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => onChange({ ...settings, [k]: v });
   useBackHandler(
     useCallback(() => {
@@ -122,19 +121,11 @@ function CaroSetup({
           </>
         ) : null}
 
-        <View style={[styles.rules, { backgroundColor: t.surfaceAlt }]}>
-          {settings.mode === '15x15' ? (
-            <Text style={[styles.rulesText, { color: t.textMuted }]}>
-              5 quân liên tiếp trở lên là thắng. Dãy bị quân đối phương chặn cả hai đầu thì không
-              tính. Mép bàn không tính là bị chặn. X đi trước, hai bên đổi quân sau mỗi ván.
-            </Text>
-          ) : (
-            <Text style={[styles.rulesText, { color: t.textMuted }]}>
-              3 quân liên tiếp (ngang, dọc, chéo) là thắng. Kín bàn thì hòa. X đi trước, hai bên đổi
-              quân sau mỗi ván.
-            </Text>
-          )}
-        </View>
+        <RulesNote>
+          {settings.mode === '15x15'
+            ? '5 quân liên tiếp trở lên là thắng. Dãy bị quân đối phương chặn cả hai đầu thì không tính. Mép bàn không tính là bị chặn. X đi trước, hai bên đổi quân sau mỗi ván.'
+            : '3 quân liên tiếp (ngang, dọc, chéo) là thắng. Kín bàn thì hòa. X đi trước, hai bên đổi quân sau mỗi ván.'}
+        </RulesNote>
 
         <Button label="Bắt đầu" variant="primary" onPress={onStart} />
       </ScrollView>
@@ -318,8 +309,6 @@ function CaroPlayer({ name, side, wins, active }: { name: string; side: Player; 
 
 const styles = StyleSheet.create({
   setup: { padding: 16, paddingTop: 4 },
-  rules: { borderRadius: 12, padding: 14, marginBottom: 20 },
-  rulesText: { fontSize: 14, lineHeight: 20 },
   status: { textAlign: 'center', fontSize: 17, marginTop: 14, marginBottom: 6, paddingHorizontal: 16 },
   boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
   controls: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
