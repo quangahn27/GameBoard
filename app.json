@@ -13,7 +13,7 @@
       "package": "vn.gameboard",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#9A6434",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -25,7 +25,20 @@
     },
     "plugins": [
       "expo-build-properties",
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 280,
+          "resizeMode": "contain",
+          "backgroundColor": "#F1E6CF",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#1A130C"
+          }
+        }
+      ]
     ]
   }
 }
