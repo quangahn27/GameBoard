@@ -24,6 +24,8 @@ export interface Theme {
   sqLastMove: string;
   sqCheck: string;
   moveHint: string;
+  xqBoard: string;
+  xqLine: string;
 }
 
 const light: Theme = {
@@ -49,6 +51,8 @@ const light: Theme = {
   sqLastMove: 'rgba(230, 200, 60, 0.45)',
   sqCheck: 'rgba(215, 38, 61, 0.65)',
   moveHint: 'rgba(31, 27, 22, 0.28)',
+  xqBoard: '#E9C98F',
+  xqLine: '#6B4421',
 };
 
 const dark: Theme = {
@@ -74,6 +78,8 @@ const dark: Theme = {
   sqLastMove: 'rgba(230, 200, 60, 0.4)',
   sqCheck: 'rgba(255, 90, 100, 0.7)',
   moveHint: 'rgba(15, 12, 8, 0.35)',
+  xqBoard: '#B8935C',
+  xqLine: '#3E2710',
 };
 
 export function useTheme(): Theme {

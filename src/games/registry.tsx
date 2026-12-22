@@ -1,11 +1,12 @@
 // Danh sách game trong menu. Thêm game mới: viết module trong src/games/<tên>/ rồi thêm 1 mục vào đây.
 import type { ComponentType } from 'react';
-import { Text, View } from 'react-native';
 import Svg from 'react-native-svg';
 
 import { CaroGame } from './caro/CaroGame';
 import { ChessGame } from './chess/ChessGame';
 import { PieceIcon } from './chess/ChessBoard';
+import { XiangqiGame } from './xiangqi/XiangqiGame';
+import { XiangqiPiece } from './xiangqi/XiangqiBoard';
 import { OMark, XMark } from './caro/pieces';
 import { useTheme } from '../ui/theme';
 
@@ -36,14 +37,6 @@ function CaroIcon({ size }: { size: number }) {
   );
 }
 
-function GlyphIcon({ size, glyph, color }: { size: number; glyph: string; color: string }) {
-  return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontSize: size * 0.72, color, lineHeight: size }}>{glyph}</Text>
-    </View>
-  );
-}
-
 export const GAMES: GameDefinition[] = [
   {
     id: 'caro',
@@ -62,7 +55,8 @@ export const GAMES: GameDefinition[] = [
   {
     id: 'xiangqi',
     title: 'Cờ tướng',
-    subtitle: 'Bàn 9×10, Đỏ đi trước',
-    Icon: ({ size }) => <GlyphIcon size={size} glyph="帥" color={useTheme().o} />,
+    subtitle: 'Chơi với máy hoặc 2 người',
+    Icon: ({ size }) => <XiangqiPiece code="rK" size={size} />,
+    Component: XiangqiGame,
   },
 ];

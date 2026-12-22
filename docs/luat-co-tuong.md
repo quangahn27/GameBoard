@@ -156,7 +156,7 @@ App dùng ký hiệu phổ biến ở Việt Nam, ví dụ `P2-5`, `M8.7`.
 
 ## 9. Kiểm thử bộ sinh nước (perft)
 
-Perft tính từ thế ban đầu. Đây là số tham chiếu được biết rộng rãi; sẽ đối chiếu lại khi viết test.
+Perft tính từ thế ban đầu. Đây là số tham chiếu được biết rộng rãi; engine của app cho kết quả khớp cả 4 độ sâu (test trong `tests/xiangqi.test.ts`).
 
 | Độ sâu | 1 | 2 | 3 | 4 |
 | --- | --- | --- | --- | --- |
@@ -164,11 +164,27 @@ Perft tính từ thế ban đầu. Đây là số tham chiếu được biết r
 
 Ngoài perft cần có test riêng cho các trường hợp: cản mắt Tượng, cản chân Mã (cả chiều đi tới lẫn khi tính ngược lúc kiểm tra chiếu), Pháo ăn qua đúng 1 ngòi, Pháo không ăn khi có 0 hoặc 2 ngòi, lộ mặt Tướng, Tốt trước và sau khi qua sông, bí nước bị xử thua, chiếu mãi bị xử thua.
 
-## 10. Giá trị quân (khởi điểm cho hàm đánh giá của AI)
+## 10. AI
 
-Xe 9 · Pháo 4,5 · Mã 4 · Sĩ 2 · Tượng 2 · Tốt 1 khi chưa qua sông, 2 sau khi qua sông. Đây là giá trị khởi điểm; sẽ tinh chỉnh và cộng thêm điểm theo vị trí khi làm AI.
+- Luật và AI dùng chung một engine tự viết (`src/games/xiangqi/engine.ts`): bàn 90 ô, khóa Zobrist, kiểm bằng perft ở mục 9 và các test riêng trong `tests/xiangqi.test.ts`.
+- Giá trị quân: Xe 900, Pháo 450, Mã 400, Sĩ 200, Tượng 200, Tốt 100 (Tốt qua sông được cộng thêm khoảng 100, càng gần cung đối phương càng cao; Tốt xuống hàng cuối chỉ được cộng ít). Cộng điểm vị trí: Mã và Xe ưu tiên cột giữa, Pháo được cộng khi ở cột giữa và bị trừ khi vào tàn cuộc.
+- Tìm kiếm: alpha-beta, sâu dần theo thời gian, quiescence, xếp nước ăn quân giá trị cao trước, killer và history, bị chiếu thì xét sâu thêm 1 nước. Lặp thế cờ trong lúc tìm: bên chiếu mãi tính là thua, còn lại tính là hòa; nhờ vậy máy tự tránh chiếu mãi.
+- Độ khó:
+  | Mức | Độ sâu | Thời gian tối đa | Nhiễu ngẫu nhiên |
+  | --- | --- | --- | --- |
+  | Dễ | 1 nước | 0,3 giây | ±150 điểm |
+  | Trung bình | 3 nước | 0,8 giây | ±20 điểm |
+  | Khó | không giới hạn | 1,5 giây | không |
+- Nhận hòa: máy tìm nông để chấm thế cờ, đồng ý khi điểm của máy không quá +50 (nửa con Tốt).
 
-## 11. Tên quân và chữ Hán
+## 11. Giao diện
+
+- Chạm quân để chọn, các giao điểm đi được hiện chấm (giao điểm ăn quân hiện vòng tròn), chạm đích để đi.
+- Tô sáng nước vừa đi, quân đang chọn, và Tướng đang bị chiếu (màu đỏ). Dưới dòng trạng thái hiện nước vừa đi theo ký hiệu ở mục 8, ví dụ "Nước vừa đi: Đỏ P2-5".
+- Chơi với máy: bên của bạn nằm ở phía dưới bàn. Hai người: Đỏ ở dưới.
+- Hai bên đổi màu quân sau mỗi ván, giống cờ caro và cờ vua. Đi lại: với máy thì lùi về lượt của bạn, hai người thì lùi 1 nửa nước.
+
+## 12. Tên quân và chữ Hán
 
 | Quân | Đỏ | Đen |
 | --- | --- | --- |
