@@ -1,6 +1,8 @@
+'worklet';
 // AI cờ caro: xem docs/luat-co-caro.md mục 6.
 // - 3×3: minimax duyệt hết cây nước đi.
 // - 15×15: chấm điểm theo thế cờ (tuân theo luật chặn hai đầu) + tìm kiếm alpha-beta nông.
+// File chạy trong worklet (luồng AI): hàm/hằng phải được khai báo TRƯỚC hàm dùng nó (xem shared/aiWorker.ts).
 
 import { type CaroConfig, type CaroState, type Player, DIRECTIONS, other } from './engine.ts';
 
@@ -8,15 +10,21 @@ export type Difficulty = 'easy' | 'medium' | 'hard';
 
 export type Rng = () => number;
 
-/** Chọn nước đi cho bên đang tới lượt. Trả về -1 nếu ván đã kết thúc. */
-export function chooseMove(state: CaroState, difficulty: Difficulty, rng: Rng = Math.random): number {
-  if (state.result) return -1;
-  const { size, winLength } = state.config;
-  if (size === 3 && winLength === 3) return chooseSmall(state, difficulty, rng);
-  return chooseLarge(state, difficulty, rng);
+function pick<T>(items: T[], rng: Rng): T {
+  return items[Math.floor(rng() * items.length) % items.length];
 }
 
 // ───────────────────────────── 3×3: minimax ─────────────────────────────
+
+const SMALL_LINES = [
+  [0, 1, 2], [3, 4, 5], [6, 7, 8],
+  [0, 3, 6], [1, 4, 7], [2, 5, 8],
+  [0, 4, 8], [2, 4, 6],
+];
+
+function smallWins(cells: string[], i: number): boolean {
+  return SMALL_LINES.some((l) => l.includes(i) && l.every((j) => cells[j] === cells[i]));
+}
 
 /** Bảng 3×3 dạng chuỗi 9 ký tự ('.', 'X', 'O'). */
 const smallMemo = new Map<string, number>();
@@ -46,16 +54,6 @@ export function smallValue(cells: string[], turn: Player): number {
   const result = anyMove ? best : 0;
   smallMemo.set(key, result);
   return result;
-}
-
-const SMALL_LINES = [
-  [0, 1, 2], [3, 4, 5], [6, 7, 8],
-  [0, 3, 6], [1, 4, 7], [2, 5, 8],
-  [0, 4, 8], [2, 4, 6],
-];
-
-function smallWins(cells: string[], i: number): boolean {
-  return SMALL_LINES.some((l) => l.includes(i) && l.every((j) => cells[j] === cells[i]));
 }
 
 function chooseSmall(state: CaroState, difficulty: Difficulty, rng: Rng): number {
@@ -339,15 +337,18 @@ function defenses(g: Grid, cfg: CaroConfig, p: number, threats: number[]): numbe
   return out;
 }
 
-/** Giới hạn số nút của một lần tìm VCF, để máy không nghĩ quá lâu. */
-let vcfBudget = 0;
+/** Số nút còn được duyệt trong một lần tìm VCF, để máy không nghĩ quá lâu. Truyền qua tham số
+ * (không dùng biến module) vì code này chạy trong worklet, nơi biến module được sao chép riêng cho từng hàm. */
+interface Budget {
+  n: number;
+}
 
 /**
  * Tìm chuỗi đánh bốn liên tục dẫn tới thắng (VCF) cho bên `p` (đang tới lượt).
  * Giả định đối phương không có ô thắng ngay. Trả về nước đầu tiên của chuỗi, hoặc -1.
  */
-function vcf(g: Grid, cfg: CaroConfig, p: number, depth: number): number {
-  if (depth <= 0 || vcfBudget-- <= 0) return -1;
+function vcf(g: Grid, cfg: CaroConfig, p: number, depth: number, budget: Budget): number {
+  if (depth <= 0 || budget.n-- <= 0) return -1;
   const q = 3 - p;
   const fours: number[] = [];
   for (const c of candidates(g, cfg.size)) {
@@ -363,7 +364,7 @@ function vcf(g: Grid, cfg: CaroConfig, p: number, depth: number): number {
       for (const d of defenses(g, cfg, p, threats)) {
         g[d] = q;
         // Đối phương vừa chặn vừa tạo được ô thắng của mình: chuỗi bị phá.
-        const ok = !makesFiveThreat(g, cfg, d, q) && vcf(g, cfg, p, depth - 1) >= 0;
+        const ok = !makesFiveThreat(g, cfg, d, q) && vcf(g, cfg, p, depth - 1, budget) >= 0;
         g[d] = 0;
         if (!ok) {
           wins = false;
@@ -378,8 +379,7 @@ function vcf(g: Grid, cfg: CaroConfig, p: number, depth: number): number {
 }
 
 function findVcf(g: Grid, cfg: CaroConfig, p: number, depth: number, budget: number): number {
-  vcfBudget = budget;
-  return vcf(g, cfg, p, depth);
+  return vcf(g, cfg, p, depth, { n: budget });
 }
 
 function chooseLarge(state: CaroState, difficulty: Difficulty, rng: Rng): number {
@@ -447,8 +447,12 @@ function chooseLarge(state: CaroState, difficulty: Difficulty, rng: Rng): number
   return bestIdx;
 }
 
-function pick<T>(items: T[], rng: Rng): T {
-  return items[Math.floor(rng() * items.length) % items.length];
+/** Chọn nước đi cho bên đang tới lượt. Trả về -1 nếu ván đã kết thúc. */
+export function chooseMove(state: CaroState, difficulty: Difficulty, rng: Rng = Math.random): number {
+  if (state.result) return -1;
+  const { size, winLength } = state.config;
+  if (size === 3 && winLength === 3) return chooseSmall(state, difficulty, rng);
+  return chooseLarge(state, difficulty, rng);
 }
 
 /** Chỉ dùng cho test. */

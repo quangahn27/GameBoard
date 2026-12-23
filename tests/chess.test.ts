@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 
 import { boardResult, START_FEN } from '../src/games/chess/rules.ts';
-import { Position, chooseChessMove, evaluate, perft } from '../src/games/chess/search.ts';
+import { Position, chooseChessMove, evaluate, perft, positionFromFen } from '../src/games/chess/search.ts';
 
 function seeded(seed: number) {
   let s = seed >>> 0;
@@ -35,7 +35,7 @@ const PERFT: Array<{ name: string; fen: string; counts: number[] }> = [
 
 for (const { name, fen, counts } of PERFT) {
   test(`perft AI: ${name}`, () => {
-    const p = Position.fromFen(fen);
+    const p = positionFromFen(fen);
     counts.forEach((expected, i) => assert.equal(perft(p, i + 1), expected, `độ sâu ${i + 1}`));
     // Đi rồi hoàn tác xong phải trả bàn cờ về như cũ.
     assert.equal(p.hash, p.computeHash());
@@ -63,7 +63,7 @@ test('bộ sinh nước của AI khớp chess.js ở các thế cờ ngẫu nhi�
   for (let game = 0; game < 60; game++) {
     const c = new Chess();
     for (let ply = 0; ply < 120 && !c.isGameOver(); ply++) {
-      const p = Position.fromFen(c.fen());
+      const p = positionFromFen(c.fen());
       const mine = p.legalMoves().map((m) => {
         const s = p.toSimple(m);
         return s.from + s.to + (s.promotion ?? '');
@@ -160,12 +160,12 @@ test('AI: phong Hậu', () => {
 });
 
 test('AI: hàm đánh giá đối xứng (thế ban đầu = 0)', () => {
-  assert.equal(evaluate(Position.fromFen(START_FEN)), 0);
+  assert.equal(evaluate(positionFromFen(START_FEN)), 0);
 });
 
 test('AI: mức Khó thắng mức Dễ', () => {
   const t0 = performance.now();
-  const nodesStart = Position.fromFen(START_FEN);
+  const nodesStart = positionFromFen(START_FEN);
   perft(nodesStart, 4);
   const perftMs = performance.now() - t0;
   console.log(`  perft(4) của AI: ${perftMs.toFixed(0)} ms (~${Math.round(197281 / perftMs)}k nút/giây)`);

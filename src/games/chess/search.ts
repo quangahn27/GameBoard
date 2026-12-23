@@ -1,3 +1,4 @@
+'worklet';
 // AI cờ vua: bộ sinh nước nhanh (bàn 0x88) + tìm kiếm alpha-beta.
 // Chỉ dùng cho AI. Luật và trạng thái ván dùng chess.js (xem rules.ts).
 // Bộ sinh nước này được kiểm bằng perft và đối chiếu với chess.js (tests/chess.test.ts).
@@ -90,38 +91,6 @@ export class Position {
   hist: number[] = [];
   private stack: Undo[] = [];
 
-  static fromFen(fen: string): Position {
-    const p = new Position();
-    const [placement, side, castling, ep, half] = fen.trim().split(/\s+/);
-    let r = 7;
-    let f = 0;
-    for (const ch of placement) {
-      if (ch === '/') {
-        r--;
-        f = 0;
-      } else if (ch >= '1' && ch <= '8') {
-        f += Number(ch);
-      } else {
-        const color = ch === ch.toLowerCase() ? BLACK : WHITE;
-        const type = 'pnbrqk'.indexOf(ch.toLowerCase()) + 1;
-        const sq = r * 16 + f;
-        p.b[sq] = color | type;
-        if (type === KING) p.kings[color ? 1 : 0] = sq;
-        f++;
-      }
-    }
-    p.side = side === 'b' ? BLACK : WHITE;
-    p.castle =
-      (castling.includes('K') ? 1 : 0) |
-      (castling.includes('Q') ? 2 : 0) |
-      (castling.includes('k') ? 4 : 0) |
-      (castling.includes('q') ? 8 : 0);
-    p.ep = ep && ep !== '-' ? sqIndex(ep) : -1;
-    p.half = half ? Number(half) : 0;
-    p.hash = p.computeHash();
-    p.hist = [p.hash];
-    return p;
-  }
 
   /** Ô bắt tốt qua đường chỉ tính vào khóa khi có Tốt đối phương đứng cạnh (FIDE 9.2.2). */
   private epHashSquare(): number {
@@ -429,6 +398,40 @@ export class Position {
   }
 }
 
+/** Thế cờ từ chuỗi FEN. (Hàm thường, không phải static của Position: worklet không giữ phương thức static.) */
+export function positionFromFen(fen: string): Position {
+  const p = new Position();
+  const [placement, side, castling, ep, half] = fen.trim().split(/\s+/);
+  let r = 7;
+  let f = 0;
+  for (const ch of placement) {
+    if (ch === '/') {
+      r--;
+      f = 0;
+    } else if (ch >= '1' && ch <= '8') {
+      f += Number(ch);
+    } else {
+      const color = ch === ch.toLowerCase() ? BLACK : WHITE;
+      const type = 'pnbrqk'.indexOf(ch.toLowerCase()) + 1;
+      const sq = r * 16 + f;
+      p.b[sq] = color | type;
+      if (type === KING) p.kings[color ? 1 : 0] = sq;
+      f++;
+    }
+  }
+  p.side = side === 'b' ? BLACK : WHITE;
+  p.castle =
+    (castling.includes('K') ? 1 : 0) |
+    (castling.includes('Q') ? 2 : 0) |
+    (castling.includes('k') ? 4 : 0) |
+    (castling.includes('q') ? 8 : 0);
+  p.ep = ep && ep !== '-' ? sqIndex(ep) : -1;
+  p.half = half ? Number(half) : 0;
+  p.hash = p.computeHash();
+  p.hist = [p.hash];
+  return p;
+}
+
 export function perft(p: Position, depth: number): number {
   if (depth === 0) return 1;
   const list: number[] = [];
@@ -721,7 +724,7 @@ const LEVELS: Record<Difficulty, { depth: number; timeMs: number; noise: number 
 };
 
 function setup(input: AiInput): Position {
-  const p = Position.fromFen(input.startFen);
+  const p = positionFromFen(input.startFen);
   for (const s of input.moves) {
     const m = p.findMove(s);
     if (m < 0) throw new Error(`Nước không hợp lệ: ${s.from}${s.to}`);

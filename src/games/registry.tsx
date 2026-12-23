@@ -1,4 +1,7 @@
 // Danh sách game trong menu. Thêm game mới: viết module trong src/games/<tên>/ rồi thêm 1 mục vào đây.
+// Màn hình của game dựng từ phần chung trong src/games/shared/: GameFlow + GameSetup (thiết lập ván),
+// useMatch (điểm, lượt máy, đi lại, xin thua, hòa, thoát) và PlayLayout (khung màn hình chơi).
+// Game chỉ cần viết engine/AI, component bàn cờ, cách chọn quân và câu chữ trạng thái.
 import type { ComponentType } from 'react';
 import Svg from 'react-native-svg';
 

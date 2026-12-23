@@ -1,108 +1,57 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useMemo, useReducer, useRef, useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Chess, type Move, type Square } from 'chess.js';
 
 import { ChessBoard, PieceIcon } from './ChessBoard';
-import { type ChessResult, type Color, START_FEN, boardResult, checkedKingSquare, movesFrom, other } from './rules';
-import { type Difficulty, type SimpleMove, chooseChessMove, evaluateForSideToMove } from './search';
+import { type Color, START_FEN, boardResult, checkedKingSquare, movesFrom, other } from './rules';
+import { type AiInput, type Difficulty, type SimpleMove, chooseChessMove, evaluateForSideToMove } from './search';
 import type { GameProps } from '../registry';
-import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler, BoardFrame, BOARD_FRAME, RulesNote, StatusPlate } from '../../ui/components';
+import { runInBackground } from '../shared/aiWorker';
+import { GameFlow, GameSetup } from '../shared/GameSetup';
+import { PlayLayout } from '../shared/PlayLayout';
+import type { MatchSettings } from '../shared/session';
+import { useMatch } from '../shared/useMatch';
 import { useTheme } from '../../ui/theme';
 
-interface Settings {
-  opponent: 'ai' | 'human';
-  difficulty: Difficulty;
-  /** Màu quân của bạn ở ván đầu (chơi với máy). Hai người chơi thì Người 1 cầm Trắng ở ván đầu. */
-  firstColor: Color;
-}
+/** Hai người chơi thì Người 1 cầm Trắng ở ván đầu. */
+type Settings = MatchSettings<Color>;
 
-const DEFAULT_SETTINGS: Settings = { opponent: 'ai', difficulty: 'medium', firstColor: 'w' };
+const DEFAULT_SETTINGS: Settings = { opponent: 'ai', difficulty: 'medium', firstSide: 'w' };
 
 const COLOR_NAME: Record<Color, string> = { w: 'Trắng', b: 'Đen' };
 
+const RULES =
+  'Luật FIDE. Tự động xử hòa khi hết nước đi (pat), không đủ quân để chiếu hết, lặp lại thế cờ 3 lần, hoặc 50 nước không ăn quân và không đi Tốt. Hai bên đổi màu quân sau mỗi ván.';
+
 export function ChessGame({ onExit }: GameProps) {
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
-  const [playing, setPlaying] = useState(false);
-  if (playing) return <ChessPlay settings={settings} onBack={() => setPlaying(false)} />;
-  return <ChessSetup settings={settings} onChange={setSettings} onStart={() => setPlaying(true)} onBack={onExit} />;
-}
-
-// ───────────────────────────── Thiết lập ván ─────────────────────────────
-
-function ChessSetup({
-  settings,
-  onChange,
-  onStart,
-  onBack,
-}: {
-  settings: Settings;
-  onChange: (s: Settings) => void;
-  onStart: () => void;
-  onBack: () => void;
-}) {
-  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => onChange({ ...settings, [k]: v });
-  useBackHandler(
-    useCallback(() => {
-      onBack();
-      return true;
-    }, [onBack]),
-  );
   return (
-    <Screen title="Cờ vua" onBack={onBack}>
-      <ScrollView contentContainerStyle={styles.setup}>
-        <Segmented
-          label="Đối thủ"
-          value={settings.opponent}
-          onChange={(v) => set('opponent', v)}
-          options={[
-            { value: 'ai', label: 'Chơi với máy' },
-            { value: 'human', label: '2 người' },
+    <GameFlow
+      defaults={DEFAULT_SETTINGS}
+      onExit={onExit}
+      setup={(p) => (
+        <GameSetup
+          {...p}
+          title="Cờ vua"
+          sideOptions={[
+            { value: 'w', label: 'Trắng (đi trước)' },
+            { value: 'b', label: 'Đen' },
           ]}
+          rules={RULES}
         />
-        {settings.opponent === 'ai' ? (
-          <>
-            <Segmented
-              label="Độ khó"
-              value={settings.difficulty}
-              onChange={(v) => set('difficulty', v)}
-              options={[
-                { value: 'easy', label: 'Dễ' },
-                { value: 'medium', label: 'Trung bình' },
-                { value: 'hard', label: 'Khó' },
-              ]}
-            />
-            <Segmented
-              label="Ván đầu bạn cầm"
-              value={settings.firstColor}
-              onChange={(v) => set('firstColor', v)}
-              options={[
-                { value: 'w', label: 'Trắng (đi trước)' },
-                { value: 'b', label: 'Đen' },
-              ]}
-            />
-          </>
-        ) : null}
-        <RulesNote>
-          Luật FIDE. Tự động xử hòa khi hết nước đi (pat), không đủ quân để chiếu hết, lặp lại thế cờ 3 lần, hoặc 50 nước không ăn quân và không đi Tốt. Hai bên đổi màu quân sau mỗi ván.
-        </RulesNote>
-        <Button label="Bắt đầu" variant="primary" onPress={onStart} />
-      </ScrollView>
-    </Screen>
+      )}
+      play={(settings, onBack) => <ChessPlay settings={settings} onBack={onBack} />}
+    />
   );
 }
 
-// ───────────────────────────── Chơi ─────────────────────────────
-
-interface Score {
-  a: number;
-  b: number;
-  draws: number;
+// Hai hàm chạy ở luồng AI (xem shared/aiWorker.ts).
+function aiChooseWorklet(input: AiInput, difficulty: Difficulty) {
+  'worklet';
+  return chooseChessMove(input, difficulty);
 }
-
-function addResult(score: Score, result: ChessResult | null, colorOfA: Color): Score {
-  if (!result) return score;
-  if (result.kind === 'draw') return { ...score, draws: score.draws + 1 };
-  return result.winner === colorOfA ? { ...score, a: score.a + 1 } : { ...score, b: score.b + 1 };
+function aiEvaluateWorklet(input: AiInput) {
+  'worklet';
+  return evaluateForSideToMove(input);
 }
 
 const toSimple = (m: Move): SimpleMove => ({
@@ -112,47 +61,56 @@ const toSimple = (m: Move): SimpleMove => ({
 });
 
 function ChessPlay({ settings, onBack }: { settings: Settings; onBack: () => void }) {
-  const t = useTheme();
-  const vsAI = settings.opponent === 'ai';
-  const nameA = vsAI ? 'Bạn' : 'Người 1';
-  const nameB = vsAI ? 'Máy' : 'Người 2';
-
   // Ván cờ (chess.js) là đối tượng thay đổi tại chỗ; `version` tăng mỗi lần đi để vẽ lại.
   const chessRef = useRef(new Chess());
   const chess = chessRef.current;
   const [version, bump] = useReducer((x: number) => x + 1, 0);
-  /** Kết quả không đến từ bàn cờ: xin thua, thỏa thuận hòa. */
-  const [manualResult, setManualResult] = useState<ChessResult | null>(null);
-  const [colorOfA, setColorOfA] = useState<Color>(vsAI ? settings.firstColor : 'w');
-  const [committed, setCommitted] = useState<Score>({ a: 0, b: 0, draws: 0 });
   const [selected, setSelected] = useState<Square | null>(null);
   const [promotion, setPromotion] = useState<{ from: Square; to: Square } | null>(null);
-  const [boardWidth, setBoardWidth] = useState(0);
 
   const history = useMemo(() => chess.history({ verbose: true }), [chess, version]);
-  const result = useMemo(() => manualResult ?? boardResult(chess), [chess, version, manualResult]);
-  const turn = chess.turn();
-  const aiColor = vsAI ? other(colorOfA) : null;
-  const thinking = !result && turn === aiColor;
-  const score = addResult(committed, result, colorOfA);
-  const nameOf = (c: Color) => (c === colorOfA ? nameA : nameB);
+  const boardRes = useMemo(() => boardResult(chess), [chess, version]);
+  const aiInput = () => ({ startFen: START_FEN, moves: history.map(toSimple) });
 
-  // Máy đi.
-  useEffect(() => {
-    if (!thinking) return;
-    const id = setTimeout(() => {
-      const m = chooseChessMove({ startFen: START_FEN, moves: history.map(toSimple) }, settings.difficulty);
-      if (m) {
-        chess.move(m);
+  const m = useMatch({
+    settings,
+    firstMover: 'w' as Color,
+    other,
+    sideName: (c) => COLOR_NAME[c],
+    turn: chess.turn(),
+    moveCount: history.length,
+    moverOf: (i) => history[i].color,
+    boardResult: boardRes,
+    undo: (n) => {
+      for (let i = 0; i < n; i++) chessRef.current.undo();
+      setSelected(null);
+      setPromotion(null);
+      bump();
+    },
+    reset: () => {
+      chessRef.current = new Chess();
+      setSelected(null);
+      setPromotion(null);
+      bump();
+    },
+    aiMove: async (isCancelled) => {
+      const mv = await runInBackground(aiChooseWorklet, aiInput(), settings.difficulty);
+      if (mv && !isCancelled()) {
+        chess.move(mv);
         bump();
       }
-    }, 120);
-    return () => clearTimeout(id);
-  }, [thinking, history, chess, settings.difficulty]);
+    },
+    aiDelayMs: 120,
+    aiEvaluate: () => runInBackground(aiEvaluateWorklet, aiInput()),
+    // Chỉ được đề nghị hòa sau khi mỗi bên đã đi ít nhất 1 nước (FIDE 5.2.3).
+    minMovesForDraw: 2,
+    onBack,
+  });
+  const { result, thinking, turn } = m;
 
   const targets = useMemo(() => {
     const map = new Map<Square, boolean>();
-    if (selected) for (const m of movesFrom(chess, selected)) map.set(m.to, !!m.captured);
+    if (selected) for (const mv of movesFrom(chess, selected)) map.set(mv.to, !!mv.captured);
     return map;
   }, [chess, selected, version]);
 
@@ -170,11 +128,11 @@ function ChessPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
       const mine = piece && piece.color === turn;
       if (selected) {
         const moves = movesFrom(chess, selected);
-        let candidates = moves.filter((m) => m.to === sq);
+        let candidates = moves.filter((mv) => mv.to === sq);
         // Nhập thành bằng cách chạm Vua rồi chạm Xe của mình.
         if (!candidates.length && mine && piece.type === 'r' && chess.get(selected)?.type === 'k') {
           const flag = sq[0] === 'h' ? 'k' : sq[0] === 'a' ? 'q' : '';
-          candidates = flag ? moves.filter((m) => m.flags.includes(flag)) : [];
+          candidates = flag ? moves.filter((mv) => mv.flags.includes(flag)) : [];
         }
         if (candidates.length) {
           const c = candidates[0];
@@ -190,85 +148,7 @@ function ChessPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
     [chess, result, thinking, selected, turn, version],
   );
 
-  // Đi lại: chơi với máy thì lùi về lượt của bạn (thường là 2 nước), 2 người thì lùi 1 nước.
-  const undoCount = (() => {
-    if (manualResult) return 0;
-    if (!vsAI) return history.length ? 1 : 0;
-    if (thinking) return 0;
-    for (let i = history.length - 1; i >= 0; i--) {
-      if (history[i].color === colorOfA) return history.length - i;
-    }
-    return 0;
-  })();
-
-  const doUndo = () => {
-    for (let i = 0; i < undoCount; i++) chess.undo();
-    setSelected(null);
-    bump();
-  };
-
-  const nextGame = () => {
-    setCommitted(score);
-    setColorOfA(other(colorOfA));
-    chessRef.current = new Chess();
-    setManualResult(null);
-    setSelected(null);
-    bump();
-  };
-
-  const confirmResign = () => {
-    const loser = vsAI ? colorOfA : turn;
-    Alert.alert(
-      'Xin thua?',
-      vsAI ? 'Bạn chịu thua ván này.' : `${nameOf(loser)} (${COLOR_NAME[loser]}) chịu thua ván này.`,
-      [
-        { text: 'Không', style: 'cancel' },
-        { text: 'Xin thua', style: 'destructive', onPress: () => setManualResult({ kind: 'resign', winner: other(loser) }) },
-      ],
-    );
-  };
-
-  // Chỉ được đề nghị hòa sau khi mỗi bên đã đi ít nhất 1 nước (FIDE 5.2.3).
-  const canOfferDraw = !result && history.length >= 2 && !thinking;
-  const offerDraw = () => {
-    if (vsAI) {
-      const s = evaluateForSideToMove({ startFen: START_FEN, moves: history.map(toSimple) });
-      const aiScore = turn === aiColor ? s : -s;
-      // Máy đồng ý khi thế cờ gần cân bằng hoặc máy đang bất lợi.
-      if (aiScore <= 50) {
-        Alert.alert('Máy đồng ý hòa', undefined, [{ text: 'OK' }]);
-        setManualResult({ kind: 'draw', reason: 'agreed' });
-      } else {
-        Alert.alert('Máy từ chối hòa', 'Máy thấy mình đang có lợi thế.', [{ text: 'OK' }]);
-      }
-      return;
-    }
-    const offerer = turn;
-    Alert.alert(
-      'Đề nghị hòa',
-      `${nameOf(offerer)} (${COLOR_NAME[offerer]}) đề nghị hòa. ${nameOf(other(offerer))} (${COLOR_NAME[other(offerer)]}) có đồng ý không?`,
-      [
-        { text: 'Từ chối', style: 'cancel' },
-        { text: 'Đồng ý', onPress: () => setManualResult({ kind: 'draw', reason: 'agreed' }) },
-      ],
-    );
-  };
-
-  const inProgress = history.length > 0 && !result;
-  const leave = useCallback(() => {
-    if (!inProgress) {
-      onBack();
-      return true;
-    }
-    Alert.alert('Thoát ván đang chơi?', 'Ván này sẽ không được lưu.', [
-      { text: 'Ở lại', style: 'cancel' },
-      { text: 'Thoát', style: 'destructive', onPress: onBack },
-    ]);
-    return true;
-  }, [inProgress, onBack]);
-  useBackHandler(leave);
-
-  const who = (c: Color) => (vsAI ? nameOf(c) : `${nameOf(c)} (${COLOR_NAME[c]})`);
+  const who = m.who;
   let status: string;
   if (result?.kind === 'checkmate') status = `Chiếu hết! ${who(result.winner)} thắng`;
   else if (result?.kind === 'resign') status = `${who(other(result.winner))} xin thua. ${who(result.winner)} thắng`;
@@ -282,88 +162,40 @@ function ChessPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
     }[result.reason];
   } else if (thinking) status = 'Máy đang nghĩ…';
   else {
-    status = vsAI ? `Lượt của bạn (${COLOR_NAME[turn]})` : `Lượt ${nameOf(turn)} (${COLOR_NAME[turn]})`;
+    status = m.vsAI ? `Lượt của bạn (${COLOR_NAME[turn]})` : `Lượt ${who(turn)}`;
     if (chess.isCheck()) status += ' · Chiếu!';
   }
 
   const last = history.length ? history[history.length - 1] : null;
-  const orientation: Color = vsAI ? colorOfA : 'w';
+  const orientation: Color = m.vsAI ? m.sideOfA : 'w';
 
   return (
-    <Screen title="Cờ vua" onBack={leave}>
-      <ScoreRow
-        draws={score.draws}
-        left={
-          <PlayerCard
-            name={nameA}
-            icon={<PieceIcon code={`${colorOfA}K`} size={30} />}
-            wins={score.a}
-            active={!result && turn === colorOfA}
-            accent={t.primary}
-          />
-        }
-        right={
-          <PlayerCard
-            name={nameB}
-            icon={<PieceIcon code={`${other(colorOfA)}K`} size={30} />}
-            wins={score.b}
-            active={!result && turn !== colorOfA}
-            accent={t.primary}
-          />
-        }
-      />
-
-      <StatusPlate text={status} highlight={!!result} />
-
-      <View
-        style={styles.boardArea}
-        onLayout={(e) => {
-          const { width, height } = e.nativeEvent.layout;
-          setBoardWidth(Math.floor(Math.min(width - 16, height) - 2 * BOARD_FRAME));
-        }}
-      >
-        {boardWidth > 0 ? (
-          <BoardFrame>
-            <ChessBoard
-              board={chess.board()}
-              orientation={orientation}
-              width={boardWidth}
-              selected={selected}
-              targets={targets}
-              lastMove={last ? { from: last.from, to: last.to } : null}
-              checkSquare={checkedKingSquare(chess)}
-              disabled={thinking || !!result}
-              onSquare={onSquare}
-            />
-          </BoardFrame>
-        ) : null}
-      </View>
-
-      <View style={styles.controls}>
-        <Button label="Đi lại" onPress={doUndo} disabled={undoCount === 0} style={styles.flex} />
-        {result ? (
-          <Button label="Ván tiếp" variant="primary" onPress={nextGame} style={styles.flex} />
-        ) : (
-          <>
-            <Button label="Hòa" onPress={offerDraw} disabled={!canOfferDraw} style={styles.flex} />
-            <Button
-              label="Xin thua"
-              variant="danger"
-              onPress={confirmResign}
-              disabled={!inProgress || thinking}
-              style={styles.flex}
-            />
-          </>
-        )}
-      </View>
-
+    <PlayLayout
+      title="Cờ vua"
+      match={m}
+      renderIcon={(c) => <PieceIcon code={`${c}K`} size={30} />}
+      status={status}
+      renderBoard={(width) => (
+        <ChessBoard
+          board={chess.board()}
+          orientation={orientation}
+          width={width}
+          selected={selected}
+          targets={targets}
+          lastMove={last ? { from: last.from, to: last.to } : null}
+          checkSquare={checkedKingSquare(chess)}
+          disabled={thinking || !!result}
+          onSquare={onSquare}
+        />
+      )}
+    >
       <PromotionPicker
         visible={!!promotion}
         color={turn}
         onPick={(p) => promotion && doMove(promotion.from, promotion.to, p)}
         onCancel={() => setPromotion(null)}
       />
-    </Screen>
+    </PlayLayout>
   );
 }
 
@@ -415,10 +247,6 @@ function PromotionPicker({
 }
 
 const styles = StyleSheet.create({
-  setup: { padding: 16, paddingTop: 4 },
-  boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
-  controls: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
-  flex: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   picker: { borderRadius: 16, padding: 16, gap: 12 },
   pickerTitle: { fontSize: 18, fontWeight: '700', textAlign: 'center' },

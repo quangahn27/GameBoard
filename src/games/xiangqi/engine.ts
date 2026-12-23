@@ -1,3 +1,4 @@
+'worklet';
 // Cờ tướng: luật (sinh nước, chiếu, kết thúc ván, ký hiệu) + AI. Xem docs/luat-co-tuong.md.
 // Code thuần, không phụ thuộc React.
 
@@ -79,31 +80,6 @@ export class Position {
   checks: boolean[] = [];
   private stack: Undo[] = [];
 
-  static fromFen(fen: string): Position {
-    const p = new Position();
-    const [placement, side, , , half] = fen.trim().split(/\s+/);
-    const rows = placement.split('/');
-    rows.forEach((row, i) => {
-      const y = 9 - i;
-      let x = 0;
-      for (const ch of row) {
-        if (ch >= '1' && ch <= '9') x += Number(ch);
-        else {
-          const color = ch === ch.toLowerCase() ? BLACK : RED;
-          const type = FEN_CHARS.indexOf(ch.toLowerCase());
-          p.b[sq(x, y)] = color | type;
-          if (type === KING) p.kings[color ? 1 : 0] = sq(x, y);
-          x++;
-        }
-      }
-    });
-    p.side = side === 'b' ? BLACK : RED;
-    p.half = half ? Number(half) : 0;
-    p.hash = p.computeHash();
-    p.hist = [p.hash];
-    p.checks = [p.inCheck()];
-    return p;
-  }
 
   clone(): Position {
     const p = new Position();
@@ -370,6 +346,40 @@ export class Position {
     if (otherAll && !moverAll) return this.side;
     return -1;
   }
+}
+
+/** Thế cờ từ chuỗi FEN. (Hàm thường, không phải static của Position: worklet không giữ phương thức static.) */
+export function positionFromFen(fen: string): Position {
+  const p = new Position();
+  const [placement, side, , , half] = fen.trim().split(/\s+/);
+  const rows = placement.split('/');
+  rows.forEach((row, i) => {
+    const y = 9 - i;
+    let x = 0;
+    for (const ch of row) {
+      if (ch >= '1' && ch <= '9') x += Number(ch);
+      else {
+        const color = ch === ch.toLowerCase() ? BLACK : RED;
+        const type = FEN_CHARS.indexOf(ch.toLowerCase());
+        p.b[sq(x, y)] = color | type;
+        if (type === KING) p.kings[color ? 1 : 0] = sq(x, y);
+        x++;
+      }
+    }
+  });
+  p.side = side === 'b' ? BLACK : RED;
+  p.half = half ? Number(half) : 0;
+  p.hash = p.computeHash();
+  p.hist = [p.hash];
+  p.checks = [p.inCheck()];
+  return p;
+}
+
+/** Thế cờ sau khi đi lần lượt các nước `moves` từ thế ban đầu (dùng để dựng lại ván ở luồng AI). */
+export function positionFromMoves(moves: number[]): Position {
+  const p = positionFromFen(START_FEN);
+  for (const m of moves) p.make(m);
+  return p;
 }
 
 export function perft(p: Position, depth: number): number {

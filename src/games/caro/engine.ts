@@ -1,5 +1,7 @@
+'worklet';
 // Luật cờ caro: xem docs/luat-co-caro.md.
 // Code thuần (không phụ thuộc React), dùng chung cho giao diện, AI và test.
+// File chạy trong worklet (luồng AI): hàm/hằng phải được khai báo TRƯỚC hàm dùng nó (xem shared/aiWorker.ts).
 
 export type Player = 'X' | 'O';
 export type Cell = Player | null;
@@ -57,13 +59,6 @@ export function createGame(config: CaroConfig): CaroState {
   };
 }
 
-/** Tạo ván từ danh sách nước đi (tiện cho test và cho chức năng đi lại). */
-export function replay(config: CaroConfig, moves: number[]): CaroState {
-  let state = createGame(config);
-  for (const m of moves) state = play(state, m);
-  return state;
-}
-
 export function isLegal(state: CaroState, index: number): boolean {
   return (
     state.result === null &&
@@ -72,45 +67,6 @@ export function isLegal(state: CaroState, index: number): boolean {
     index < state.board.length &&
     state.board[index] === null
   );
-}
-
-/** Đi một nước. Trả về ván mới; nước không hợp lệ thì trả về chính ván cũ. */
-export function play(state: CaroState, index: number): CaroState {
-  if (!isLegal(state, index)) return state;
-  const board = state.board.slice();
-  const mover = state.turn;
-  board[index] = mover;
-  const moves = [...state.moves, index];
-
-  let result: CaroResult | null = null;
-  const line = findWinningLine(board, state.config, index);
-  if (line) result = { kind: 'win', winner: mover, line };
-  else if (moves.length === board.length) result = { kind: 'draw', reason: 'full' };
-
-  return { config: state.config, board, moves, turn: other(mover), result };
-}
-
-/** Lùi `count` nước. Không lùi được ván đã kết thúc vì xin thua hay thỏa thuận hòa. */
-export function undo(state: CaroState, count = 1): CaroState {
-  if (state.result && state.result.kind !== 'win' && !isFullBoardDraw(state.result)) {
-    return state;
-  }
-  const n = Math.max(0, state.moves.length - count);
-  return replay(state.config, state.moves.slice(0, n));
-}
-
-function isFullBoardDraw(r: CaroResult): boolean {
-  return r.kind === 'draw' && r.reason === 'full';
-}
-
-export function resign(state: CaroState, loser: Player): CaroState {
-  if (state.result) return state;
-  return { ...state, result: { kind: 'resign', winner: other(loser) } };
-}
-
-export function agreeDraw(state: CaroState): CaroState {
-  if (state.result) return state;
-  return { ...state, result: { kind: 'draw', reason: 'agreed' } };
 }
 
 /**
@@ -151,4 +107,50 @@ export function findWinningLine(board: Cell[], config: CaroConfig, index: number
     return line;
   }
   return null;
+}
+
+/** Đi một nước. Trả về ván mới; nước không hợp lệ thì trả về chính ván cũ. */
+export function play(state: CaroState, index: number): CaroState {
+  if (!isLegal(state, index)) return state;
+  const board = state.board.slice();
+  const mover = state.turn;
+  board[index] = mover;
+  const moves = [...state.moves, index];
+
+  let result: CaroResult | null = null;
+  const line = findWinningLine(board, state.config, index);
+  if (line) result = { kind: 'win', winner: mover, line };
+  else if (moves.length === board.length) result = { kind: 'draw', reason: 'full' };
+
+  return { config: state.config, board, moves, turn: other(mover), result };
+}
+
+/** Tạo ván từ danh sách nước đi (tiện cho test và cho chức năng đi lại). */
+export function replay(config: CaroConfig, moves: number[]): CaroState {
+  let state = createGame(config);
+  for (const m of moves) state = play(state, m);
+  return state;
+}
+
+function isFullBoardDraw(r: CaroResult): boolean {
+  return r.kind === 'draw' && r.reason === 'full';
+}
+
+/** Lùi `count` nước. Không lùi được ván đã kết thúc vì xin thua hay thỏa thuận hòa. */
+export function undo(state: CaroState, count = 1): CaroState {
+  if (state.result && state.result.kind !== 'win' && !isFullBoardDraw(state.result)) {
+    return state;
+  }
+  const n = Math.max(0, state.moves.length - count);
+  return replay(state.config, state.moves.slice(0, n));
+}
+
+export function resign(state: CaroState, loser: Player): CaroState {
+  if (state.result) return state;
+  return { ...state, result: { kind: 'resign', winner: other(loser) } };
+}
+
+export function agreeDraw(state: CaroState): CaroState {
+  if (state.result) return state;
+  return { ...state, result: { kind: 'draw', reason: 'agreed' } };
 }

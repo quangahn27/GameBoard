@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useMemo, useReducer, useRef, useState } from 'react';
 
 import {
   type Difficulty,
   type Side,
-  type XiangqiResult,
   KING,
-  Position,
+  positionFromFen,
   START_FEN,
   boardResult,
   chooseMove,
@@ -15,161 +13,121 @@ import {
   moveTo,
   notation,
   otherSide,
+  positionFromMoves,
   sideOf,
 } from './engine';
 import { XiangqiBoard, XiangqiPiece } from './XiangqiBoard';
 import type { GameProps } from '../registry';
-import { Button, PlayerCard, ScoreRow, Screen, Segmented, useBackHandler, BoardFrame, BOARD_FRAME, RulesNote, StatusPlate } from '../../ui/components';
-import { useTheme } from '../../ui/theme';
+import { runInBackground } from '../shared/aiWorker';
+import { GameFlow, GameSetup } from '../shared/GameSetup';
+import { PlayLayout } from '../shared/PlayLayout';
+import type { MatchSettings } from '../shared/session';
+import { useMatch } from '../shared/useMatch';
 
-interface Settings {
-  opponent: 'ai' | 'human';
-  difficulty: Difficulty;
-  /** Bên của bạn ở ván đầu (chơi với máy). Hai người chơi thì Người 1 cầm Đỏ ở ván đầu. */
-  firstSide: Side;
-}
+/** Hai người chơi thì Người 1 cầm Đỏ ở ván đầu. */
+type Settings = MatchSettings<Side>;
 
 const DEFAULT_SETTINGS: Settings = { opponent: 'ai', difficulty: 'medium', firstSide: 'r' };
 const SIDE_NAME: Record<Side, string> = { r: 'Đỏ', b: 'Đen' };
 
+const RULES =
+  'Hết nước đi là thua, kể cả khi không bị chiếu. Chiếu mãi bị xử thua; các kiểu lặp nước khác xử hòa. Tự động hòa khi cả hai bên hết Xe, Mã, Pháo, Tốt, hoặc 50 nước mỗi bên không ăn quân. Hai bên đổi màu quân sau mỗi ván.';
+
+// Hai hàm chạy ở luồng AI (xem shared/aiWorker.ts). Thế cờ được dựng lại từ danh sách nước đi.
+function aiChooseWorklet(moves: number[], difficulty: Difficulty) {
+  'worklet';
+  return chooseMove(positionFromMoves(moves), difficulty);
+}
+function aiEvaluateWorklet(moves: number[]) {
+  'worklet';
+  return evaluateForSideToMove(positionFromMoves(moves));
+}
+
 export function XiangqiGame({ onExit }: GameProps) {
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
-  const [playing, setPlaying] = useState(false);
-  if (playing) return <XiangqiPlay settings={settings} onBack={() => setPlaying(false)} />;
-  return <XiangqiSetup settings={settings} onChange={setSettings} onStart={() => setPlaying(true)} onBack={onExit} />;
-}
-
-// ───────────────────────────── Thiết lập ván ─────────────────────────────
-
-function XiangqiSetup({
-  settings,
-  onChange,
-  onStart,
-  onBack,
-}: {
-  settings: Settings;
-  onChange: (s: Settings) => void;
-  onStart: () => void;
-  onBack: () => void;
-}) {
-  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => onChange({ ...settings, [k]: v });
-  useBackHandler(
-    useCallback(() => {
-      onBack();
-      return true;
-    }, [onBack]),
-  );
   return (
-    <Screen title="Cờ tướng" onBack={onBack}>
-      <ScrollView contentContainerStyle={styles.setup}>
-        <Segmented
-          label="Đối thủ"
-          value={settings.opponent}
-          onChange={(v) => set('opponent', v)}
-          options={[
-            { value: 'ai', label: 'Chơi với máy' },
-            { value: 'human', label: '2 người' },
+    <GameFlow
+      defaults={DEFAULT_SETTINGS}
+      onExit={onExit}
+      setup={(p) => (
+        <GameSetup
+          {...p}
+          title="Cờ tướng"
+          sideOptions={[
+            { value: 'r', label: 'Đỏ (đi trước)' },
+            { value: 'b', label: 'Đen' },
           ]}
+          rules={RULES}
         />
-        {settings.opponent === 'ai' ? (
-          <>
-            <Segmented
-              label="Độ khó"
-              value={settings.difficulty}
-              onChange={(v) => set('difficulty', v)}
-              options={[
-                { value: 'easy', label: 'Dễ' },
-                { value: 'medium', label: 'Trung bình' },
-                { value: 'hard', label: 'Khó' },
-              ]}
-            />
-            <Segmented
-              label="Ván đầu bạn cầm"
-              value={settings.firstSide}
-              onChange={(v) => set('firstSide', v)}
-              options={[
-                { value: 'r', label: 'Đỏ (đi trước)' },
-                { value: 'b', label: 'Đen' },
-              ]}
-            />
-          </>
-        ) : null}
-        <RulesNote>
-          Hết nước đi là thua, kể cả khi không bị chiếu. Chiếu mãi bị xử thua; các kiểu lặp nước khác xử hòa. Tự động hòa khi cả hai bên hết Xe, Mã, Pháo, Tốt, hoặc 50 nước mỗi bên không ăn quân. Hai bên đổi màu quân sau mỗi ván.
-        </RulesNote>
-        <Button label="Bắt đầu" variant="primary" onPress={onStart} />
-      </ScrollView>
-    </Screen>
+      )}
+      play={(settings, onBack) => <XiangqiPlay settings={settings} onBack={onBack} />}
+    />
   );
-}
-
-// ───────────────────────────── Chơi ─────────────────────────────
-
-interface Score {
-  a: number;
-  b: number;
-  draws: number;
-}
-
-function addResult(score: Score, result: XiangqiResult | null, sideOfA: Side): Score {
-  if (!result) return score;
-  if (result.kind === 'draw') return { ...score, draws: score.draws + 1 };
-  return result.winner === sideOfA ? { ...score, a: score.a + 1 } : { ...score, b: score.b + 1 };
 }
 
 function XiangqiPlay({ settings, onBack }: { settings: Settings; onBack: () => void }) {
-  const t = useTheme();
-  const vsAI = settings.opponent === 'ai';
-  const nameA = vsAI ? 'Bạn' : 'Người 1';
-  const nameB = vsAI ? 'Máy' : 'Người 2';
-
   // Thế cờ thay đổi tại chỗ; `version` tăng mỗi lần đi để vẽ lại.
-  const posRef = useRef(Position.fromFen(START_FEN));
+  const posRef = useRef(positionFromFen(START_FEN));
   const pos = posRef.current;
   const [version, bump] = useReducer((x: number) => x + 1, 0);
   /** Các nước đã đi và ký hiệu của chúng (để đi lại và hiển thị). */
   const movesRef = useRef<Array<{ move: number; text: string }>>([]);
-  const [manualResult, setManualResult] = useState<XiangqiResult | null>(null);
-  const [sideOfA, setSideOfA] = useState<Side>(vsAI ? settings.firstSide : 'r');
-  const [committed, setCommitted] = useState<Score>({ a: 0, b: 0, draws: 0 });
   const [selected, setSelected] = useState<number | null>(null);
-  const [boardWidth, setBoardWidth] = useState(0);
 
   const moves = movesRef.current;
   const legal = useMemo(() => pos.legalMoves(), [pos, version]);
-  const result = useMemo(() => manualResult ?? boardResult(pos), [pos, version, manualResult]);
-  const turn = sideOf(pos.side);
-  const aiSide = vsAI ? otherSide(sideOfA) : null;
-  const thinking = !result && turn === aiSide;
-  const score = addResult(committed, result, sideOfA);
-  const nameOf = (s: Side) => (s === sideOfA ? nameA : nameB);
+  const boardRes = useMemo(() => boardResult(pos), [pos, version]);
   const cells = useMemo(() => pos.b.slice(), [pos, version]);
 
   const doMove = useCallback(
-    (m: number) => {
-      const text = notation(pos, m);
-      pos.make(m);
-      movesRef.current.push({ move: m, text });
+    (mv: number) => {
+      const text = notation(pos, mv);
+      pos.make(mv);
+      movesRef.current.push({ move: mv, text });
       setSelected(null);
       bump();
     },
     [pos],
   );
 
-  // Máy đi.
-  useEffect(() => {
-    if (!thinking) return;
-    const id = setTimeout(() => {
-      const m = chooseMove(pos, settings.difficulty);
-      if (m >= 0) doMove(m);
-    }, 120);
-    return () => clearTimeout(id);
-  }, [thinking, version, pos, settings.difficulty, doMove]);
+  const m = useMatch({
+    settings,
+    firstMover: 'r' as Side,
+    other: otherSide,
+    sideName: (s) => SIDE_NAME[s],
+    turn: sideOf(pos.side),
+    moveCount: moves.length,
+    // Nước thứ i (đếm từ 0) do Đỏ đi nếu i chẵn.
+    moverOf: (i) => (i % 2 === 0 ? 'r' : 'b'),
+    boardResult: boardRes,
+    undo: (n) => {
+      for (let i = 0; i < n; i++) {
+        posRef.current.unmake();
+        movesRef.current.pop();
+      }
+      setSelected(null);
+      bump();
+    },
+    reset: () => {
+      posRef.current = positionFromFen(START_FEN);
+      movesRef.current = [];
+      setSelected(null);
+      bump();
+    },
+    aiMove: async (isCancelled) => {
+      const mv = await runInBackground(aiChooseWorklet, moves.map((x) => x.move), settings.difficulty);
+      if (mv >= 0 && !isCancelled()) doMove(mv);
+    },
+    aiDelayMs: 120,
+    aiEvaluate: () => runInBackground(aiEvaluateWorklet, moves.map((x) => x.move)),
+    minMovesForDraw: 2,
+    onBack,
+  });
+  const { result, thinking, turn } = m;
 
   const targets = useMemo(() => {
     const map = new Map<number, boolean>();
     if (selected !== null) {
-      for (const m of legal) if (moveFrom(m) === selected) map.set(moveTo(m), pos.b[moveTo(m)] !== 0);
+      for (const mv of legal) if (moveFrom(mv) === selected) map.set(moveTo(mv), pos.b[moveTo(mv)] !== 0);
     }
     return map;
   }, [legal, selected, pos, version]);
@@ -180,9 +138,9 @@ function XiangqiPlay({ settings, onBack }: { settings: Settings; onBack: () => v
       const pc = pos.b[i];
       const mine = pc !== 0 && sideOf(pc & 8) === turn;
       if (selected !== null) {
-        const m = legal.find((mm) => moveFrom(mm) === selected && moveTo(mm) === i);
-        if (m !== undefined) {
-          doMove(m);
+        const mv = legal.find((x) => moveFrom(x) === selected && moveTo(x) === i);
+        if (mv !== undefined) {
+          doMove(mv);
           return;
         }
         setSelected(mine && i !== selected ? i : null);
@@ -193,93 +151,12 @@ function XiangqiPlay({ settings, onBack }: { settings: Settings; onBack: () => v
     [result, thinking, pos, turn, selected, legal, doMove],
   );
 
-  // Đi lại: chơi với máy thì lùi về lượt của bạn (thường là 2 nước), 2 người thì lùi 1 nước.
-  const undoCount = (() => {
-    if (manualResult) return 0;
-    if (!vsAI) return moves.length ? 1 : 0;
-    if (thinking) return 0;
-    // Nước thứ i (đếm từ 0) do Đỏ đi nếu i chẵn.
-    for (let i = moves.length - 1; i >= 0; i--) {
-      if ((i % 2 === 0 ? 'r' : 'b') === sideOfA) return moves.length - i;
-    }
-    return 0;
-  })();
-
-  const doUndo = () => {
-    for (let i = 0; i < undoCount; i++) {
-      pos.unmake();
-      movesRef.current.pop();
-    }
-    setSelected(null);
-    bump();
-  };
-
-  const nextGame = () => {
-    setCommitted(score);
-    setSideOfA(otherSide(sideOfA));
-    posRef.current = Position.fromFen(START_FEN);
-    movesRef.current = [];
-    setManualResult(null);
-    setSelected(null);
-    bump();
-  };
-
-  const confirmResign = () => {
-    const loser = vsAI ? sideOfA : turn;
-    Alert.alert(
-      'Xin thua?',
-      vsAI ? 'Bạn chịu thua ván này.' : `${nameOf(loser)} (${SIDE_NAME[loser]}) chịu thua ván này.`,
-      [
-        { text: 'Không', style: 'cancel' },
-        { text: 'Xin thua', style: 'destructive', onPress: () => setManualResult({ kind: 'resign', winner: otherSide(loser) }) },
-      ],
-    );
-  };
-
-  const canOfferDraw = !result && moves.length >= 2 && !thinking;
-  const offerDraw = () => {
-    if (vsAI) {
-      const s = evaluateForSideToMove(pos);
-      const aiScore = turn === aiSide ? s : -s;
-      if (aiScore <= 50) {
-        Alert.alert('Máy đồng ý hòa', undefined, [{ text: 'OK' }]);
-        setManualResult({ kind: 'draw', reason: 'agreed' });
-      } else {
-        Alert.alert('Máy từ chối hòa', 'Máy thấy mình đang có lợi thế.', [{ text: 'OK' }]);
-      }
-      return;
-    }
-    const offerer = turn;
-    Alert.alert(
-      'Đề nghị hòa',
-      `${nameOf(offerer)} (${SIDE_NAME[offerer]}) đề nghị hòa. ${nameOf(otherSide(offerer))} (${SIDE_NAME[otherSide(offerer)]}) có đồng ý không?`,
-      [
-        { text: 'Từ chối', style: 'cancel' },
-        { text: 'Đồng ý', onPress: () => setManualResult({ kind: 'draw', reason: 'agreed' }) },
-      ],
-    );
-  };
-
-  const inProgress = moves.length > 0 && !result;
-  const leave = useCallback(() => {
-    if (!inProgress) {
-      onBack();
-      return true;
-    }
-    Alert.alert('Thoát ván đang chơi?', 'Ván này sẽ không được lưu.', [
-      { text: 'Ở lại', style: 'cancel' },
-      { text: 'Thoát', style: 'destructive', onPress: onBack },
-    ]);
-    return true;
-  }, [inProgress, onBack]);
-  useBackHandler(leave);
-
-  const who = (s: Side) => (vsAI ? nameOf(s) : `${nameOf(s)} (${SIDE_NAME[s]})`);
+  const who = m.who;
   const inCheck = pos.inCheck();
   let status: string;
   if (!result) {
     if (thinking) status = 'Máy đang nghĩ…';
-    else status = vsAI ? `Lượt của bạn (${SIDE_NAME[turn]})` : `Lượt ${nameOf(turn)} (${SIDE_NAME[turn]})`;
+    else status = m.vsAI ? `Lượt của bạn (${SIDE_NAME[turn]})` : `Lượt ${who(turn)}`;
     if (inCheck && !thinking) status += ' · Chiếu tướng!';
   } else if (result.kind === 'checkmate') status = `Chiếu hết! ${who(result.winner)} thắng`;
   else if (result.kind === 'stalemate') status = `${who(otherSide(result.winner))} hết nước đi. ${who(result.winner)} thắng`;
@@ -296,84 +173,32 @@ function XiangqiPlay({ settings, onBack }: { settings: Settings; onBack: () => v
 
   const last = moves.length ? moves[moves.length - 1] : null;
   const lastBy: Side = moves.length % 2 === 1 ? 'r' : 'b';
-  const orientation: Side = vsAI ? sideOfA : 'r';
+  const orientation: Side = m.vsAI ? m.sideOfA : 'r';
   const kingSquare = pos.kings[pos.side ? 1 : 0];
 
   return (
-    <Screen title="Cờ tướng" onBack={leave}>
-      <ScoreRow
-        draws={score.draws}
-        left={
-          <PlayerCard
-            name={nameA}
-            icon={<XiangqiPiece code={`${sideOfA}K`} size={32} />}
-            wins={score.a}
-            active={!result && turn === sideOfA}
-            accent={t.primary}
-          />
-        }
-        right={
-          <PlayerCard
-            name={nameB}
-            icon={<XiangqiPiece code={`${otherSide(sideOfA)}K`} size={32} />}
-            wins={score.b}
-            active={!result && turn !== sideOfA}
-            accent={t.primary}
-          />
-        }
-      />
-
-      <StatusPlate text={status} highlight={!!result} sub={last ? `Nước vừa đi: ${SIDE_NAME[lastBy]} ${last.text}` : ' '} />
-
-      <View
-        style={styles.boardArea}
-        onLayout={(e) => {
-          const { width, height } = e.nativeEvent.layout;
-          // Bàn cao 10 ô, rộng 9 ô.
-          setBoardWidth(Math.floor(Math.min(width - 16 - 2 * BOARD_FRAME, ((height - 2 * BOARD_FRAME) * 9) / 10)));
-        }}
-      >
-        {boardWidth > 0 ? (
-          <BoardFrame>
-            <XiangqiBoard
-              cells={cells}
-              orientation={orientation}
-              width={boardWidth}
-              selected={selected}
-              targets={targets}
-              lastMove={last ? { from: moveFrom(last.move), to: moveTo(last.move) } : null}
-              checkSquare={inCheck && (pos.b[kingSquare] & 7) === KING ? kingSquare : null}
-              disabled={thinking || !!result}
-              onSquare={onSquare}
-            />
-          </BoardFrame>
-        ) : null}
-      </View>
-
-      <View style={styles.controls}>
-        <Button label="Đi lại" onPress={doUndo} disabled={undoCount === 0} style={styles.flex} />
-        {result ? (
-          <Button label="Ván tiếp" variant="primary" onPress={nextGame} style={styles.flex} />
-        ) : (
-          <>
-            <Button label="Hòa" onPress={offerDraw} disabled={!canOfferDraw} style={styles.flex} />
-            <Button
-              label="Xin thua"
-              variant="danger"
-              onPress={confirmResign}
-              disabled={!inProgress || thinking}
-              style={styles.flex}
-            />
-          </>
-        )}
-      </View>
-    </Screen>
+    <PlayLayout
+      title="Cờ tướng"
+      match={m}
+      renderIcon={(s) => <XiangqiPiece code={`${s}K`} size={32} />}
+      status={status}
+      statusSub={last ? `Nước vừa đi: ${SIDE_NAME[lastBy]} ${last.text}` : ' '}
+      // Bàn cao 10 ô, rộng 9 ô.
+      boardRatio={10 / 9}
+      boardPaddingVertical={6}
+      renderBoard={(width) => (
+        <XiangqiBoard
+          cells={cells}
+          orientation={orientation}
+          width={width}
+          selected={selected}
+          targets={targets}
+          lastMove={last ? { from: moveFrom(last.move), to: moveTo(last.move) } : null}
+          checkSquare={inCheck && (pos.b[kingSquare] & 7) === KING ? kingSquare : null}
+          disabled={thinking || !!result}
+          onSquare={onSquare}
+        />
+      )}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  setup: { padding: 16, paddingTop: 4 },
-  boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 },
-  controls: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
-  flex: { flex: 1 },
-});

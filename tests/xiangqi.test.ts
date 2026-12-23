@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 
 import {
   Position,
+  positionFromFen,
   START_FEN,
   boardResult,
   chooseMove,
@@ -45,7 +46,7 @@ function position(pieces: Array<[string, number, number]>, side: 'w' | 'b' = 'w'
     if (empty) row += empty;
     rows.push(row);
   }
-  return Position.fromFen(`${rows.join('/')} ${side} - - ${half} 1`);
+  return positionFromFen(`${rows.join('/')} ${side} - - ${half} 1`);
 }
 
 /** Các ô đích (dạng "x,y") của quân ở (x, y). */
@@ -75,7 +76,7 @@ const KINGS: Array<[string, number, number]> = [
 // ───────────── Bộ sinh nước ─────────────
 
 test('perft từ thế ban đầu: 44, 1 920, 79 666, 3 290 240', () => {
-  const p = Position.fromFen(START_FEN);
+  const p = positionFromFen(START_FEN);
   assert.deepEqual([1, 2, 3, 4].map((d) => perft(p, d)), [44, 1920, 79666, 3290240]);
   assert.equal(p.hash, p.computeHash());
   assert.equal(p.toFen(), START_FEN);
@@ -197,7 +198,7 @@ test('100 ply không ăn quân thì hòa', () => {
 // ───────────── Ký hiệu ─────────────
 
 test('ký hiệu nước đi: P2-5, M8.7, X1.1, Pt/1', () => {
-  const p = Position.fromFen(START_FEN);
+  const p = positionFromFen(START_FEN);
   const find = (fx: number, fy: number, tx: number, ty: number) =>
     p.legalMoves().find((m) => moveFrom(m) === sq(fx, fy) && moveTo(m) === sq(tx, ty))!;
   let m = find(7, 2, 4, 2);
@@ -216,7 +217,7 @@ test('ký hiệu nước đi: P2-5, M8.7, X1.1, Pt/1', () => {
 // ───────────── AI ─────────────
 
 test('AI: hàm đánh giá đối xứng (thế ban đầu = 0)', () => {
-  assert.equal(evaluate(Position.fromFen(START_FEN)), 0);
+  assert.equal(evaluate(positionFromFen(START_FEN)), 0);
 });
 
 test('AI: chiếu hết 1 nước (Trung bình, Khó)', () => {
@@ -250,11 +251,11 @@ test('AI: không chọn nước chiếu mãi khi có nước khác', () => {
 
 test('AI: mức Khó thắng mức Dễ', () => {
   const t0 = performance.now();
-  perft(Position.fromFen(START_FEN), 3);
+  perft(positionFromFen(START_FEN), 3);
   console.log(`  perft(3): ${(performance.now() - t0).toFixed(0)} ms`);
   const rng = seeded(11);
   for (const hardSide of [0, 8]) {
-    const p = Position.fromFen(START_FEN);
+    const p = positionFromFen(START_FEN);
     let result = boardResult(p);
     let plies = 0;
     while (!result && plies < 300) {
