@@ -95,9 +95,23 @@ function CaroPlay({ settings, onBack }: { settings: Settings; onBack: () => void
     onBack,
   });
 
+  // Bàn lớn (ô nhỏ, dễ chạm nhầm): chạm lần 1 chọn ô, chạm lần 2 vào cùng ô mới đặt quân.
+  // Ô chọn gắn với đúng trạng thái ván lúc chọn, nên tự mất khi ván thay đổi (máy đi, đi lại, ván mới).
+  const confirmTap = config.size > 3;
+  const [pick, setPick] = useState<{ index: number; on: CaroState } | null>(null);
+  const pending = pick && pick.on === state && !m.thinking && !m.result ? pick.index : null;
+
   const onPressCell = useCallback(
-    (i: number) => setState((s) => (s.board[i] || s.result ? s : play(s, i))),
-    [],
+    (i: number) => {
+      if (state.board[i] || state.result) return;
+      if (confirmTap && pending !== i) {
+        setPick({ index: i, on: state });
+        return;
+      }
+      setPick(null);
+      setState((s) => (s === state ? play(s, i) : s));
+    },
+    [state, confirmTap, pending],
   );
 
   let status: string;
@@ -121,8 +135,16 @@ function CaroPlay({ settings, onBack }: { settings: Settings; onBack: () => void
       renderIcon={(side) => <CaroIcon side={side} />}
       accent={(side) => (side === 'X' ? t.x : t.o)}
       status={status}
+      // Luôn giữ dòng phụ (kể cả rỗng) ở bàn lớn để bàn cờ không co giãn khi gợi ý hiện/ẩn.
+      statusSub={confirmTap ? (pending !== null ? 'Chạm lần nữa vào ô đó để đặt quân' : ' ') : null}
       renderBoard={(width) => (
-        <CaroBoard state={state} width={width} disabled={m.thinking || !!r} onPressCell={onPressCell} />
+        <CaroBoard
+          state={state}
+          width={width}
+          disabled={m.thinking || !!r}
+          pending={pending}
+          onPressCell={onPressCell}
+        />
       )}
     />
   );

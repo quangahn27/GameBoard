@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Pressable, View, type GestureResponderEvent } from 'react-native';
-import Svg, { Line, Rect } from 'react-native-svg';
+import Svg, { G, Line, Rect } from 'react-native-svg';
 
 import type { CaroState } from './engine';
 import { OMark, XMark } from './pieces';
@@ -11,10 +11,12 @@ interface Props {
   /** Cạnh bàn cờ (dp). */
   width: number;
   disabled: boolean;
+  /** Ô đang chọn, chờ chạm lần nữa để đặt quân: vẽ quân mờ của bên tới lượt. */
+  pending?: number | null;
   onPressCell: (index: number) => void;
 }
 
-export const CaroBoard = memo(function CaroBoard({ state, width, disabled, onPressCell }: Props) {
+export const CaroBoard = memo(function CaroBoard({ state, width, disabled, pending = null, onPressCell }: Props) {
   const t = useTheme();
   const n = state.config.size;
   const cell = Math.floor(width / n);
@@ -89,6 +91,24 @@ export const CaroBoard = memo(function CaroBoard({ state, width, disabled, onPre
             <OMark key={i} x={x} y={y} size={cell} color={t.o} />
           );
         })}
+        {pending !== null ? (
+          <G>
+            <Rect
+              x={(pending % n) * cell}
+              y={Math.floor(pending / n) * cell}
+              width={cell}
+              height={cell}
+              fill={t.sqSelected}
+            />
+            <G opacity={0.5}>
+              {state.turn === 'X' ? (
+                <XMark x={(pending % n) * cell} y={Math.floor(pending / n) * cell} size={cell} color={t.x} />
+              ) : (
+                <OMark x={(pending % n) * cell} y={Math.floor(pending / n) * cell} size={cell} color={t.o} />
+              )}
+            </G>
+          </G>
+        ) : null}
         {winLine.length ? (
           <Line
             x1={center(winLine[0]).x}
