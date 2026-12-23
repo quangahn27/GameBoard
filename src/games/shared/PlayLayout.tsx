@@ -1,9 +1,10 @@
 // Khung chung của màn hình chơi: tỉ số, dòng trạng thái, bàn cờ tự co theo màn hình, hàng nút.
-import { type ReactNode, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type ReactNode, useEffect, useReducer, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BOARD_FRAME, BoardFrame, Button, PlayerCard, ScoreRow, Screen, StatusPlate } from '../../ui/components';
-import { useTheme } from '../../ui/theme';
+import { SERIF, useTheme } from '../../ui/theme';
+import { type ClockState, formatClock, timeLeft } from './clock';
 import type { Match } from './useMatch';
 
 export function PlayLayout<Side extends string>({
@@ -64,7 +65,31 @@ export function PlayLayout<Side extends string>({
         }
       />
 
-      <StatusPlate text={status} highlight={!!m.result} sub={statusSub} />
+      {m.clock ? (
+        <View style={styles.clockRow}>
+          <ClockFace clock={m.clock} side={m.sideOfA} />
+          <Pressable
+            onPress={m.pause}
+            disabled={!m.canPause}
+            accessibilityRole="button"
+            accessibilityLabel="Tạm dừng"
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.pauseBtn,
+              { borderColor: t.border, backgroundColor: t.surface },
+              (pressed || !m.canPause) && { opacity: m.canPause ? 0.6 : 0.35 },
+            ]}
+          >
+            <View style={styles.pauseIcon}>
+              <View style={[styles.pauseBar, { backgroundColor: t.text }]} />
+              <View style={[styles.pauseBar, { backgroundColor: t.text }]} />
+            </View>
+          </Pressable>
+          <ClockFace clock={m.clock} side={m.sideOfB} />
+        </View>
+      ) : null}
+
+      <StatusPlate text={m.paused ? 'Tạm dừng' : status} highlight={!!m.result} sub={statusSub} />
 
       <View
         style={[styles.boardArea, { paddingVertical: boardPaddingVertical }]}
@@ -73,7 +98,20 @@ export function PlayLayout<Side extends string>({
           setBoardWidth(Math.floor(Math.min(width - 16 - 2 * BOARD_FRAME, (height - 2 * BOARD_FRAME) / boardRatio)));
         }}
       >
-        {boardWidth > 0 ? <BoardFrame>{renderBoard(boardWidth)}</BoardFrame> : null}
+        {boardWidth > 0 ? (
+          <BoardFrame>
+            {m.paused ? (
+              // Che bàn cờ khi tạm dừng, để không ai được lợi thời gian suy nghĩ.
+              <View style={[styles.cover, { width: boardWidth, height: Math.floor(boardWidth * boardRatio), backgroundColor: t.surface }]}>
+                <Text style={[styles.coverTitle, { color: t.text }]}>Đã tạm dừng</Text>
+                <Text style={[styles.coverSub, { color: t.textMuted }]}>Đồng hồ đang dừng. Bàn cờ được che lại.</Text>
+                <Button label="Tiếp tục" variant="primary" onPress={m.resume} style={styles.coverBtn} />
+              </View>
+            ) : (
+              renderBoard(boardWidth)
+            )}
+          </BoardFrame>
+        ) : null}
       </View>
 
       <View style={styles.controls}>
@@ -101,7 +139,50 @@ export function PlayLayout<Side extends string>({
   );
 }
 
+/** Mặt đồng hồ của một bên. Tự vẽ lại mỗi 100 ms khi đang chạy (màn hình chơi không phải vẽ lại). */
+function ClockFace({ clock, side }: { clock: ClockState; side: string }) {
+  const t = useTheme();
+  const running = clock.running === side;
+  const [, tick] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(tick, 100);
+    return () => clearInterval(id);
+  }, [running]);
+  const ms = timeLeft(clock, side, performance.now());
+  const low = ms < 10_000;
+  return (
+    <View
+      style={[
+        styles.clock,
+        { borderColor: running ? t.primary : t.border, backgroundColor: running ? t.primary : t.surface },
+      ]}
+      accessibilityLabel={`Đồng hồ: còn ${formatClock(ms)}`}
+    >
+      <Text
+        style={[
+          styles.clockText,
+          { color: running ? t.primaryText : low ? t.danger : t.text },
+          low && !running && { fontWeight: '700' },
+        ]}
+      >
+        {formatClock(ms)}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  clockRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, marginTop: 8 },
+  clock: { flex: 1, height: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  clockText: { fontSize: 24, fontFamily: SERIF, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  pauseBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  pauseIcon: { flexDirection: 'row', gap: 5 },
+  pauseBar: { width: 4, height: 16, borderRadius: 1 },
+  cover: { alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 },
+  coverTitle: { fontSize: 24, fontFamily: SERIF, fontWeight: '700' },
+  coverSub: { fontSize: 14, textAlign: 'center' },
+  coverBtn: { marginTop: 12, alignSelf: 'stretch' },
   boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   controls: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
   flex: { flex: 1 },

@@ -44,4 +44,5 @@ Dùng chung cho cờ vua, cờ tướng và cờ caro (cả chế độ 15×15 v
 
 - **Chơi với máy:** máy cũng có đồng hồ riêng. Thời gian máy được nghĩ cho mỗi nước là `min(thời gian còn lại / 30 + 0,8 × số giây cộng thêm, giới hạn theo độ khó)`.
 - **Đi lại (undo):** vẫn cho phép khi bật bấm giờ, nhưng không hoàn lại thời gian đã dùng.
-- Ván đang chơi dở được lưu cùng trạng thái đồng hồ. Khi mở lại app, ván ở trạng thái tạm dừng.
+- **Không lưu ván:** app không lưu ván đang chơi (kể cả trạng thái đồng hồ). Khi app xuống nền, đồng hồ tự tạm dừng như mục 3; nếu hệ điều hành tắt app thì ván mất.
+- **Tạm dừng:** trong lúc tạm dừng, máy không nghĩ và các nút "Đi lại", "Hòa" bị khóa.

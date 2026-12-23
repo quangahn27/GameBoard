@@ -1,8 +1,10 @@
 // Phần chung của màn hình chơi mọi game: điểm, đổi quân sau mỗi ván, lượt máy, đi lại,
-// xin thua, đề nghị hòa, hỏi trước khi thoát ván. Mỗi game chỉ mô tả ván của mình qua MatchConfig.
+// xin thua, đề nghị hòa, hỏi trước khi thoát ván, đồng hồ bấm giờ (docs/dong-ho.md).
+// Mỗi game chỉ mô tả ván của mình qua MatchConfig.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, AppState } from 'react-native';
 
+import { type ClockState, addTime, aiThinkTime, newClock, startClock, stopClock, timeLeft } from './clock';
 import { useBackHandler } from '../../ui/components';
 import {
   AI_ACCEPTS_DRAW_BELOW,
@@ -38,8 +40,17 @@ export interface MatchConfig<Side extends string, R extends { kind: string }> {
   /**
    * Cho máy đi một nước (gọi khi tới lượt máy). Có thể chạy bất đồng bộ (AI chạy ở luồng riêng):
    * khi có kết quả, kiểm tra `isCancelled()` trước khi đi; true nghĩa là ván đã bị rời / thay đổi.
+   * `timeMs`: thời gian máy được nghĩ khi bật bấm giờ (đã tính theo đồng hồ của máy); không có thì
+   * dùng mức mặc định của độ khó.
    */
-  aiMove: (isCancelled: () => boolean) => void | Promise<void>;
+  aiMove: (isCancelled: () => boolean, timeMs?: number) => void | Promise<void>;
+  /** Thời gian nghĩ tối đa của máy ở độ khó đang chọn (ms), để tính `timeMs` khi bấm giờ. */
+  aiTimeLimitMs?: number;
+  /**
+   * Hết giờ: bên thắng (`winner`, đối thủ của bên hết giờ) không thể thắng trên bàn thì xử hòa
+   * (docs/dong-ho.md mục 4). Không có thì bên hết giờ luôn thua.
+   */
+  drawOnTimeout?: (winner: Side) => boolean;
   /** Thời gian chờ trước khi máy đi (ms), để giao diện kịp vẽ "Máy đang nghĩ…". */
   aiDelayMs: number;
   /**
@@ -62,7 +73,7 @@ export interface Match<Side extends string, R extends { kind: string }> {
   sideOfA: Side;
   sideOfB: Side;
   turn: Side;
-  /** Kết quả ván: từ bàn cờ, hoặc xin thua / thỏa thuận hòa. */
+  /** Kết quả ván: từ bàn cờ, hoặc xin thua / thỏa thuận hòa / hết giờ. */
   result: R | ManualResult<Side> | null;
   thinking: boolean;
   /** Ván đã có nước đi và chưa kết thúc. */
@@ -83,6 +94,13 @@ export interface Match<Side extends string, R extends { kind: string }> {
   nextGame: () => void;
   /** Quay lại (nút ‹ và nút Back của Android): hỏi trước nếu ván đang chơi dở. */
   leave: () => boolean;
+
+  /** Đồng hồ (null khi không bấm giờ). Mặt đồng hồ tự tính thời gian còn lại bằng timeLeft(). */
+  clock: ClockState | null;
+  paused: boolean;
+  canPause: boolean;
+  pause: () => void;
+  resume: () => void;
 }
 
 export function useMatch<Side extends string, R extends { kind: string }>(
@@ -99,23 +117,102 @@ export function useMatch<Side extends string, R extends { kind: string }>(
   /** Tăng mỗi ván, để lượt máy được kích hoạt lại khi ván mới bắt đầu bằng nước của máy. */
   const [gameNo, setGameNo] = useState(0);
 
+  const tc = settings.clock;
+  const makeClock = () => (tc ? newClock(tc, [cfg.firstMover, other(cfg.firstMover)]) : null);
+  const [clock, setClock] = useState<ClockState | null>(makeClock);
+  const [paused, setPaused] = useState(false);
+
+  // Cấu hình và đồng hồ mới nhất, cho các hàm hẹn giờ / bất đồng bộ.
+  const cfgRef = useRef(cfg);
+  cfgRef.current = cfg;
+  const clockRef = useRef(clock);
+  clockRef.current = clock;
+
   const sideOfB = other(sideOfA);
   const result = manualResult ?? cfg.boardResult;
   const aiSide = vsAI ? sideOfB : null;
-  const thinking = !result && turn === aiSide;
+  const thinking = !result && !paused && turn === aiSide;
   const inProgress = moveCount > 0 && !result;
   const score = addResult(committed, result, sideOfA);
   const nameOf = (s: Side) => (s === sideOfA ? nameA : nameB);
   const who = (s: Side) => (vsAI ? nameOf(s) : `${nameOf(s)} (${sideName(s)})`);
 
+  // ── Đồng hồ ──
+  /** Số nước ở lần đồng bộ đồng hồ trước, để biết vừa có nước đi (cộng giờ) hay vừa đi lại. */
+  const prevMoveCount = useRef(moveCount);
+  const hasResult = result !== null;
+
+  const flag = (loser: Side) => {
+    const winner = other(loser);
+    const draw = cfgRef.current.drawOnTimeout?.(winner) ?? false;
+    setManualResult(draw ? { kind: 'draw', reason: 'timeout' } : { kind: 'timeout', winner });
+  };
+
+  // Sau mỗi nước / đi lại / kết thúc / tạm dừng: chốt giờ bên vừa chạy, cộng giờ cho bên vừa đi,
+  // rồi cho đồng hồ bên tới lượt chạy. Đồng hồ chỉ bắt đầu sau nước đầu tiên của ván.
+  useEffect(() => {
+    const c0 = clockRef.current;
+    const prev = prevMoveCount.current;
+    prevMoveCount.current = moveCount;
+    if (!c0 || !tc) return;
+    const now = performance.now();
+    let c = stopClock(c0, now);
+    if (moveCount === prev + 1 && c0.running !== null) {
+      const mover = cfgRef.current.moverOf(moveCount - 1);
+      if (c.remaining[mover] <= 0) {
+        // Đã hết giờ trước khi đi xong nước này.
+        setClock(c);
+        flag(mover);
+        return;
+      }
+      c = addTime(c, mover, tc.incrementSec * 1000);
+    }
+    if (moveCount > 0 && !hasResult && !paused) c = startClock(c, turn, now);
+    setClock(c);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moveCount, turn, hasResult, paused, gameNo]);
+
+  // Phát hiện hết giờ. Chỉ kiểm tra, không vẽ lại màn hình (mặt đồng hồ tự vẽ lại).
+  useEffect(() => {
+    if (!clock || clock.running === null) return;
+    const side = clock.running as Side;
+    const id = setInterval(() => {
+      const c = clockRef.current;
+      if (!c || c.running !== side) return;
+      const now = performance.now();
+      if (timeLeft(c, side, now) <= 0) {
+        setClock(stopClock(c, now));
+        flag(side);
+      }
+    }, 100);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clock]);
+
+  // App xuống chạy nền: tự tạm dừng (người chơi bấm "Tiếp tục" để chạy lại).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active' && clockRef.current?.running) setPaused(true);
+    });
+    return () => sub.remove();
+  }, []);
+
+  const canPause = !!tc && moveCount > 0 && !result && !paused;
+  const pause = () => setPaused(true);
+  const resume = () => setPaused(false);
+
   // Máy đi. Hàm aiMove mới nhất được gọi qua ref, nên game không cần bọc nó trong useCallback.
-  const aiMoveRef = useRef(cfg.aiMove);
-  aiMoveRef.current = cfg.aiMove;
   useEffect(() => {
     if (!thinking) return;
     let cancelled = false;
     const id = setTimeout(() => {
-      Promise.resolve(aiMoveRef.current(() => cancelled)).catch((e: Error) =>
+      const c = clockRef.current;
+      const limit = cfgRef.current.aiTimeLimitMs;
+      const timeMs =
+        tc && c && aiSide && limit !== undefined
+          ? aiThinkTime(timeLeft(c, aiSide, performance.now()), tc.incrementSec, limit)
+          : undefined;
+      Promise.resolve(cfgRef.current.aiMove(() => cancelled, timeMs)).catch((e: Error) =>
         console.warn('[AI] Lỗi khi máy đi:', e?.message, e?.stack),
       );
     }, cfg.aiDelayMs);
@@ -130,7 +227,7 @@ export function useMatch<Side extends string, R extends { kind: string }>(
   moveCountRef.current = moveCount;
   const [evaluatingDraw, setEvaluatingDraw] = useState(false);
 
-  const undoCount = undoCountFor({
+  const undoCount = paused ? 0 : undoCountFor({
     moveCount,
     moverOf: cfg.moverOf,
     vsAI,
@@ -147,6 +244,9 @@ export function useMatch<Side extends string, R extends { kind: string }>(
     setSideOfA(sideOfB);
     setManualResult(null);
     setGameNo((n) => n + 1);
+    setPaused(false);
+    prevMoveCount.current = 0;
+    setClock(makeClock());
     cfg.reset();
   };
 
@@ -160,7 +260,7 @@ export function useMatch<Side extends string, R extends { kind: string }>(
 
   const showDraw = !vsAI || cfg.aiEvaluate !== undefined;
   const canOfferDraw =
-    showDraw && !result && !thinking && !evaluatingDraw && moveCount >= Math.max(1, cfg.minMovesForDraw);
+    showDraw && !result && !thinking && !paused && !evaluatingDraw && moveCount >= Math.max(1, cfg.minMovesForDraw);
   const offerDraw = async () => {
     if (vsAI) {
       if (!cfg.aiEvaluate) return;
@@ -226,5 +326,10 @@ export function useMatch<Side extends string, R extends { kind: string }>(
     confirmResign,
     nextGame,
     leave,
+    clock,
+    paused,
+    canPause,
+    pause,
+    resume,
   };
 }

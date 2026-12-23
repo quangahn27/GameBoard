@@ -4,7 +4,7 @@ import { Chess, type Move, type Square } from 'chess.js';
 
 import { ChessBoard, PieceIcon } from './ChessBoard';
 import { type Color, START_FEN, boardResult, checkedKingSquare, movesFrom, other } from './rules';
-import { type AiInput, type Difficulty, type SimpleMove, chooseChessMove, evaluateForSideToMove } from './search';
+import { type AiInput, type Difficulty, type SimpleMove, chooseChessMove, evaluateForSideToMove, thinkTimeLimit } from './search';
 import type { GameProps } from '../registry';
 import { runInBackground } from '../shared/aiWorker';
 import { GameFlow, GameSetup } from '../shared/GameSetup';
@@ -16,7 +16,7 @@ import { useTheme } from '../../ui/theme';
 /** Hai người chơi thì Người 1 cầm Trắng ở ván đầu. */
 type Settings = MatchSettings<Color>;
 
-const DEFAULT_SETTINGS: Settings = { opponent: 'ai', difficulty: 'medium', firstSide: 'w' };
+const DEFAULT_SETTINGS: Settings = { opponent: 'ai', difficulty: 'medium', firstSide: 'w', clock: null };
 
 const COLOR_NAME: Record<Color, string> = { w: 'Trắng', b: 'Đen' };
 
@@ -45,9 +45,9 @@ export function ChessGame({ onExit }: GameProps) {
 }
 
 // Hai hàm chạy ở luồng AI (xem shared/aiWorker.ts).
-function aiChooseWorklet(input: AiInput, difficulty: Difficulty) {
+function aiChooseWorklet(input: AiInput, difficulty: Difficulty, timeMs: number | undefined) {
   'worklet';
-  return chooseChessMove(input, difficulty);
+  return chooseChessMove(input, difficulty, Math.random, timeMs);
 }
 function aiEvaluateWorklet(input: AiInput) {
   'worklet';
@@ -93,15 +93,20 @@ function ChessPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
       setPromotion(null);
       bump();
     },
-    aiMove: async (isCancelled) => {
-      const mv = await runInBackground(aiChooseWorklet, aiInput(), settings.difficulty);
+    aiMove: async (isCancelled, timeMs) => {
+      const mv = await runInBackground(aiChooseWorklet, aiInput(), settings.difficulty, timeMs);
       if (mv && !isCancelled()) {
         chess.move(mv);
         bump();
       }
     },
     aiDelayMs: 120,
+    aiTimeLimitMs: thinkTimeLimit(settings.difficulty),
     aiEvaluate: () => runInBackground(aiEvaluateWorklet, aiInput()),
+    // Hết giờ nhưng bên kia chỉ còn Vua, hoặc trên bàn không đủ quân để chiếu hết: hòa (FIDE 6.9, đơn giản hóa).
+    drawOnTimeout: (winner) =>
+      chess.isInsufficientMaterial() ||
+      chess.board().every((row) => row.every((p) => !p || p.color !== winner || p.type === 'k')),
     // Chỉ được đề nghị hòa sau khi mỗi bên đã đi ít nhất 1 nước (FIDE 5.2.3).
     minMovesForDraw: 2,
     onBack,
@@ -152,6 +157,7 @@ function ChessPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
   let status: string;
   if (result?.kind === 'checkmate') status = `Chiếu hết! ${who(result.winner)} thắng`;
   else if (result?.kind === 'resign') status = `${who(other(result.winner))} xin thua. ${who(result.winner)} thắng`;
+  else if (result?.kind === 'timeout') status = `${who(other(result.winner))} hết giờ. ${who(result.winner)} thắng`;
   else if (result?.kind === 'draw') {
     status = {
       stalemate: 'Hòa: hết nước đi (pat)',
@@ -159,6 +165,7 @@ function ChessPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
       threefold: 'Hòa: lặp lại thế cờ 3 lần',
       fifty: 'Hòa: luật 50 nước',
       agreed: 'Hòa (thỏa thuận)',
+      timeout: 'Hòa: hết giờ, nhưng đối phương không đủ quân để chiếu hết',
     }[result.reason];
   } else if (thinking) status = 'Máy đang nghĩ…';
   else {

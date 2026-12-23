@@ -8,6 +8,7 @@ import {
   START_FEN,
   boardResult,
   chooseMove,
+  colorOf,
   evaluateForSideToMove,
   moveFrom,
   moveTo,
@@ -15,6 +16,7 @@ import {
   otherSide,
   positionFromMoves,
   sideOf,
+  thinkTimeLimit,
 } from './engine';
 import { XiangqiBoard, XiangqiPiece } from './XiangqiBoard';
 import type { GameProps } from '../registry';
@@ -27,16 +29,16 @@ import { useMatch } from '../shared/useMatch';
 /** Hai người chơi thì Người 1 cầm Đỏ ở ván đầu. */
 type Settings = MatchSettings<Side>;
 
-const DEFAULT_SETTINGS: Settings = { opponent: 'ai', difficulty: 'medium', firstSide: 'r' };
+const DEFAULT_SETTINGS: Settings = { opponent: 'ai', difficulty: 'medium', firstSide: 'r', clock: null };
 const SIDE_NAME: Record<Side, string> = { r: 'Đỏ', b: 'Đen' };
 
 const RULES =
   'Hết nước đi là thua, kể cả khi không bị chiếu. Chiếu mãi bị xử thua; các kiểu lặp nước khác xử hòa. Tự động hòa khi cả hai bên hết Xe, Mã, Pháo, Tốt, hoặc 50 nước mỗi bên không ăn quân. Hai bên đổi màu quân sau mỗi ván.';
 
 // Hai hàm chạy ở luồng AI (xem shared/aiWorker.ts). Thế cờ được dựng lại từ danh sách nước đi.
-function aiChooseWorklet(moves: number[], difficulty: Difficulty) {
+function aiChooseWorklet(moves: number[], difficulty: Difficulty, timeMs: number | undefined) {
   'worklet';
-  return chooseMove(positionFromMoves(moves), difficulty);
+  return chooseMove(positionFromMoves(moves), difficulty, Math.random, timeMs);
 }
 function aiEvaluateWorklet(moves: number[]) {
   'worklet';
@@ -113,11 +115,14 @@ function XiangqiPlay({ settings, onBack }: { settings: Settings; onBack: () => v
       setSelected(null);
       bump();
     },
-    aiMove: async (isCancelled) => {
-      const mv = await runInBackground(aiChooseWorklet, moves.map((x) => x.move), settings.difficulty);
+    aiMove: async (isCancelled, timeMs) => {
+      const mv = await runInBackground(aiChooseWorklet, moves.map((x) => x.move), settings.difficulty, timeMs);
       if (mv >= 0 && !isCancelled()) doMove(mv);
     },
     aiDelayMs: 120,
+    aiTimeLimitMs: thinkTimeLimit(settings.difficulty),
+    // Hết giờ nhưng bên kia không còn quân tấn công (Xe, Mã, Pháo, Tốt): hòa.
+    drawOnTimeout: (winner) => !pos.hasAttackers(colorOf(winner)),
     aiEvaluate: () => runInBackground(aiEvaluateWorklet, moves.map((x) => x.move)),
     minMovesForDraw: 2,
     onBack,
@@ -162,12 +167,14 @@ function XiangqiPlay({ settings, onBack }: { settings: Settings; onBack: () => v
   else if (result.kind === 'stalemate') status = `${who(otherSide(result.winner))} hết nước đi. ${who(result.winner)} thắng`;
   else if (result.kind === 'perpetual') status = `${who(otherSide(result.winner))} chiếu mãi bị xử thua`;
   else if (result.kind === 'resign') status = `${who(otherSide(result.winner))} xin thua. ${who(result.winner)} thắng`;
+  else if (result.kind === 'timeout') status = `${who(otherSide(result.winner))} hết giờ. ${who(result.winner)} thắng`;
   else {
     status = {
       repetition: 'Hòa: lặp nước',
       'no-attackers': 'Hòa: hai bên hết quân tấn công',
       fifty: 'Hòa: 50 nước không ăn quân',
       agreed: 'Hòa (thỏa thuận)',
+      timeout: 'Hòa: hết giờ, nhưng đối phương không còn quân tấn công',
     }[result.reason];
   }
 

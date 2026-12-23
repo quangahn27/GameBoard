@@ -23,6 +23,7 @@ const DEFAULT_SETTINGS: Settings = {
   opponent: 'ai',
   difficulty: 'medium',
   firstSide: 'X',
+  clock: null,
 };
 
 const RULES: Record<CaroModeId, string> = {
@@ -116,8 +117,8 @@ function CaroPlay({ settings, onBack }: { settings: Settings; onBack: () => void
 
   let status: string;
   const r = m.result;
-  if (r?.kind === 'win' || r?.kind === 'resign') {
-    const how = r.kind === 'resign' ? ' (đối phương xin thua)' : '';
+  if (r?.kind === 'win' || r?.kind === 'resign' || r?.kind === 'timeout') {
+    const how = r.kind === 'resign' ? ' (đối phương xin thua)' : r.kind === 'timeout' ? ' (đối phương hết giờ)' : '';
     if (m.vsAI) status = r.winner === m.sideOfA ? `Bạn thắng!${how}` : `Máy thắng${how}`;
     else status = `${m.who(r.winner)} thắng!${how}`;
   } else if (r?.kind === 'draw') {

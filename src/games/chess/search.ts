@@ -723,6 +723,11 @@ const LEVELS: Record<Difficulty, { depth: number; timeMs: number; noise: number 
   hard: { depth: MAX_PLY / 2, timeMs: 1500, noise: 0 },
 };
 
+/** Thời gian nghĩ tối đa (ms) ở mỗi độ khó; khi bấm giờ, máy nghĩ không lâu hơn mức này. */
+export function thinkTimeLimit(difficulty: Difficulty): number {
+  return LEVELS[difficulty].timeMs;
+}
+
 function setup(input: AiInput): Position {
   const p = positionFromFen(input.startFen);
   for (const s of input.moves) {

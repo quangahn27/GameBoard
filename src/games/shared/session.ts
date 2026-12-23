@@ -1,5 +1,6 @@
 // Logic thuần của một phiên chơi, dùng chung cho mọi game (không phụ thuộc React).
 // Phần dùng React nằm ở useMatch.ts.
+import type { TimeControl } from './clock';
 
 export type Opponent = 'ai' | 'human';
 export type Difficulty = 'easy' | 'medium' | 'hard';
@@ -9,12 +10,18 @@ export interface MatchSettings<Side extends string> {
   opponent: Opponent;
   difficulty: Difficulty;
   firstSide: Side;
+  /** Bấm giờ; null là không bấm giờ (mặc định). */
+  clock: TimeControl | null;
 }
 
-/** Kết quả không đến từ bàn cờ. Mọi game đều có hai loại này với cùng dạng. */
+/**
+ * Kết quả không đến từ bàn cờ: xin thua, thỏa thuận hòa, hết giờ.
+ * Hết giờ mà bên kia không thể thắng (luật riêng từng game) thì xử hòa với reason 'timeout'.
+ */
 export type ManualResult<Side extends string> =
   | { kind: 'resign'; winner: Side }
-  | { kind: 'draw'; reason: 'agreed' };
+  | { kind: 'timeout'; winner: Side }
+  | { kind: 'draw'; reason: 'agreed' | 'timeout' };
 
 /** Điểm trong phiên chơi: `a` là Bạn/Người 1, `b` là Máy/Người 2. */
 export interface Score {
