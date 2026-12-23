@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 
 import { boardResult, START_FEN } from '../src/games/chess/rules.ts';
-import { Position, chooseChessMove, evaluate, perft, positionFromFen } from '../src/games/chess/search.ts';
+import { Position, analyse, chooseChessMove, evaluate, perft, positionFromFen } from '../src/games/chess/search.ts';
 
 function seeded(seed: number) {
   let s = seed >>> 0;
@@ -186,4 +186,18 @@ test('AI: mức Khó thắng mức Dễ', () => {
     console.log(`  Khó cầm ${hardSide === 'w' ? 'Trắng' : 'Đen'}: ${moves.length} ply, ${JSON.stringify(result)}`);
     assert.ok(result?.kind === 'checkmate' && result.winner === hardSide);
   }
+});
+
+test('analyse: trả về nước hợp lệ, tìm được ít nhất 3 lớp trong 300 ms', () => {
+  const r = analyse({ startFen: START_FEN, moves: [] }, 300);
+  assert.ok(r.move);
+  const legal = new Chess().moves({ verbose: true }).some((m) => m.from === r.move!.from && m.to === r.move!.to);
+  assert.ok(legal, `nước không hợp lệ: ${r.move!.from}${r.move!.to}`);
+  assert.ok(r.depth >= 3, `độ sâu ${r.depth}`);
+});
+
+test('analyse: thế chiếu liên tục tìm sâu tối đa không lỗi (giới hạn ply)', () => {
+  // Hậu trắng có thể chiếu mãi; tìm tới độ sâu lớn không được vượt kích thước bảng killers.
+  const r = analyse({ startFen: '6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1', moves: [] }, 400, 60);
+  assert.ok(r.move);
 });

@@ -17,6 +17,7 @@ import {
   perft,
   rankOf,
   sq,
+  analyse,
 } from '../src/games/xiangqi/engine.ts';
 
 function seeded(seed: number) {
@@ -267,4 +268,11 @@ test('AI: mức Khó thắng mức Dễ', () => {
     console.log(`  Khó cầm ${hardSide ? 'Đen' : 'Đỏ'}: ${plies} ply, ${JSON.stringify(result)}`);
     assert.ok(result && 'winner' in result && result.winner === (hardSide ? 'b' : 'r'));
   }
+});
+
+test('analyse: trả về nước hợp lệ, tìm được ít nhất 3 lớp trong 300 ms', () => {
+  const p = positionFromFen(START_FEN);
+  const r = analyse(p, 300);
+  assert.ok(p.legalMoves().includes(r.move));
+  assert.ok(r.depth >= 3, `độ sâu ${r.depth}`);
 });

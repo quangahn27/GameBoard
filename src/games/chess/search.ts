@@ -567,6 +567,9 @@ export function evaluate(p: Position): number {
 const MATE = 100_000;
 const INF = 1_000_000;
 const MAX_PLY = 64;
+/** Bảng chuyển vị (chỉ để sắp thứ tự nước đi): 2^16 ô, đánh chỉ số bằng khóa Zobrist. */
+const TT_BITS = 16;
+const TT_MASK = (1 << TT_BITS) - 1;
 
 class Searcher {
   nodes = 0;
@@ -575,10 +578,17 @@ class Searcher {
   killers: number[][] = Array.from({ length: MAX_PLY }, () => [0, 0]);
   history = new Int32Array(16 * 128);
 
+  /** Nước tốt nhất đã tìm được ở mỗi thế cờ (theo khóa), xét trước ở lần lặp sau. */
+  ttKey = new Uint32Array(1 << TT_BITS);
+  ttMove = new Int32Array(1 << TT_BITS);
   private p: Position;
 
   constructor(p: Position) {
     this.p = p;
+  }
+
+  position(): Position {
+    return this.p;
   }
 
   private timeUp(): boolean {
@@ -628,14 +638,18 @@ class Searcher {
     if (this.timeUp()) return 0;
     const p = this.p;
     if (p.half >= 100 || p.isRepetition()) return 0;
+    // Quá sâu (chuỗi chiếu rất dài): dừng, để không vượt kích thước bảng killers.
+    if (ply >= MAX_PLY - 1) return evaluate(p);
     const inCheck = p.inCheck();
     if (inCheck && ply < MAX_PLY / 2) depth++;
     if (depth <= 0) return this.quiesce(alpha, beta, ply);
 
     const moves: number[] = [];
     p.generate(moves);
-    this.order(moves, ply, 0);
+    const slot = p.hash & TT_MASK;
+    this.order(moves, ply, this.ttKey[slot] === p.hash ? this.ttMove[slot] : 0);
     let legal = 0;
+    let bestMove = 0;
     for (const m of moves) {
       if (!p.make(m)) continue;
       legal++;
@@ -644,7 +658,10 @@ class Searcher {
       if (this.stopped) return 0;
       if (score > alpha) {
         alpha = score;
+        bestMove = m;
         if (score >= beta) {
+          this.ttKey[slot] = p.hash;
+          this.ttMove[slot] = m;
           if (!p.b[moveTo(m)] && moveFlag(m) !== FLAG_EP) {
             const k = this.killers[ply];
             if (k[0] !== m) {
@@ -658,6 +675,10 @@ class Searcher {
       }
     }
     if (legal === 0) return inCheck ? -MATE + ply : 0;
+    if (bestMove) {
+      this.ttKey[slot] = p.hash;
+      this.ttMove[slot] = bestMove;
+    }
     return alpha;
   }
 
@@ -665,14 +686,16 @@ class Searcher {
    * Tìm nước tốt nhất bằng iterative deepening.
    * `noise` > 0: cộng nhiễu ngẫu nhiên (centipawn) vào điểm từng nước ở gốc, để máy yếu đi và đa dạng hơn.
    */
-  root(maxDepth: number, timeMs: number, noise: number, rng: Rng): { move: number; score: number } {
+  root(maxDepth: number, timeMs: number, noise: number, rng: Rng): { move: number; score: number; depth: number } {
     const p = this.p;
     this.deadline = Date.now() + timeMs;
     const moves = p.legalMoves();
-    if (moves.length === 0) return { move: 0, score: p.inCheck() ? -MATE : 0 };
+    if (moves.length === 0) return { move: 0, score: p.inCheck() ? -MATE : 0, depth: 0 };
     const jitter = new Map(moves.map((m) => [m, noise ? (rng() * 2 - 1) * noise : 0]));
     let best = moves[0];
     let bestScore = -INF;
+    /** Độ sâu của lần lặp gần nhất đã xét xong. */
+    let reached = 0;
 
     for (let depth = 1; depth <= maxDepth; depth++) {
       this.order(moves, 0, best);
@@ -702,9 +725,10 @@ class Searcher {
         best = iterBest;
         bestScore = iterScore;
       }
+      if (complete) reached = depth;
       if (!complete || Math.abs(bestScore) > MATE - 100) break;
     }
-    return { move: best, score: bestScore };
+    return { move: best, score: bestScore, depth: reached };
   }
 }
 
@@ -754,4 +778,11 @@ export function chooseChessMove(
 export function evaluateForSideToMove(input: AiInput): number {
   const p = setup(input);
   return new Searcher(p).root(3, 400, 0, Math.random).score;
+}
+
+/** Phân tích để đo/kiểm tra (test, benchmark): nước tốt nhất, điểm, độ sâu đạt được, số nút đã duyệt. */
+export function analyse(input: AiInput, timeMs: number, maxDepth = MAX_PLY / 2) {
+  const s = new Searcher(setup(input));
+  const r = s.root(maxDepth, timeMs, 0, Math.random);
+  return { move: r.move ? s.position().toSimple(r.move) : null, score: r.score, depth: r.depth, nodes: s.nodes };
 }
