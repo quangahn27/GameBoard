@@ -167,6 +167,7 @@ Ngoài perft cần có test riêng cho các trường hợp: cản mắt Tượn
 ## 10. AI
 
 - Luật và AI dùng chung một engine tự viết (`src/games/xiangqi/engine.ts`): bàn 90 ô, khóa Zobrist, kiểm bằng perft ở mục 9 và các test riêng trong `tests/xiangqi.test.ts`.
+- Engine này cũng là engine của cờ úp: bật `Position.up` và thêm quân úp (bit `HIDDEN`). Xem [luat-co-up.md](luat-co-up.md) mục 8. Với cờ tướng thường, các nhánh cờ úp không chạy; perft và tốc độ (khoảng 1 triệu nút/giây trên máy tính) giữ nguyên.
 - Giá trị quân: Xe 900, Pháo 450, Mã 400, Sĩ 200, Tượng 200, Tốt 100 (Tốt qua sông được cộng thêm khoảng 100, càng gần cung đối phương càng cao; Tốt xuống hàng cuối chỉ được cộng ít). Cộng điểm vị trí: Mã và Xe ưu tiên cột giữa, Pháo được cộng khi ở cột giữa và bị trừ khi vào tàn cuộc.
 - Tìm kiếm: alpha-beta, sâu dần theo thời gian, quiescence, xếp nước ăn quân giá trị cao trước, killer và history, bị chiếu thì xét sâu thêm 1 nước. Lặp thế cờ trong lúc tìm: bên chiếu mãi tính là thua, còn lại tính là hòa; nhờ vậy máy tự tránh chiếu mãi.
 - Độ khó:

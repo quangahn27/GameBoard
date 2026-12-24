@@ -1,21 +1,26 @@
-import React, { memo } from 'react';
-import { Pressable, Text, View, type GestureResponderEvent } from 'react-native';
+import React, { memo, useEffect, useRef } from 'react';
+import { Animated, Easing, Pressable, Text, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import { SvgXml } from 'react-native-svg';
 
-import { type Side, fileOf, rankOf } from './engine';
+import { type Side, HIDDEN, fileOf, rankOf } from './engine';
 import { XIANGQI_SVGS } from './pieceSvgs';
+import { UP_SVGS } from '../coup/pieceSvgs';
 import { HintArrow } from '../shared/HintArrow';
 import { useTheme } from '../../ui/theme';
 
-/** Mã hình quân: r/b + loại. */
+/** Mã hình quân: r/b + loại; quân úp (cờ úp) là rBack/bBack. */
 export function pieceCode(pc: number): string {
-  return (pc & 8 ? 'b' : 'r') + ' KABNRCP'[pc & 7];
+  const color = pc & 8 ? 'b' : 'r';
+  return pc & HIDDEN ? `${color}Back` : color + ' KABNRCP'[pc & 7];
 }
 
 export const XiangqiPiece = memo(function XiangqiPiece({ code, size }: { code: string; size: number }) {
-  return <SvgXml xml={XIANGQI_SVGS[code]} width={size} height={size} />;
+  return <SvgXml xml={XIANGQI_SVGS[code] ?? UP_SVGS[code]} width={size} height={size} />;
 });
+
+/** Cờ úp: thời gian hoạt ảnh lật quân (docs/luat-co-up.md mục 7). */
+const FLIP_MS = 300;
 
 interface Props {
   /** 90 ô, ô i ở (x = i % 9, y = floor(i / 9)); y = 0 là hàng đáy của Đỏ. */
@@ -30,23 +35,47 @@ interface Props {
   checkSquare: number | null;
   /** Nước gợi ý (docs/goi-y.md). */
   hintMove?: { from: number; to: number } | null;
+  /** Cờ úp: quân vừa lật ở ô `square`; đổi `key` thì chạy hoạt ảnh lật từ mặt lưng sang mặt quân. */
+  flip?: { square: number; key: number } | null;
   disabled: boolean;
   onSquare: (index: number) => void;
 }
 
 export const XiangqiBoard = memo(function XiangqiBoard(props: Props) {
-  const { cells, orientation, width, selected, targets, lastMove, checkSquare, hintMove = null, disabled, onSquare } = props;
+  const { cells, orientation, width, selected, targets, lastMove, checkSquare, hintMove = null, flip = null } = props;
+  const { disabled, onSquare } = props;
   const t = useTheme();
   const cell = Math.floor(width / 9);
   const w = cell * 9;
   const h = cell * 10;
-  const flip = orientation === 'b';
+  const rotated = orientation === 'b';
+
+  // Lật quân: thu bề ngang về 0 (vẫn mặt lưng) rồi mở ra mặt quân.
+  const anim = useRef(new Animated.Value(1)).current;
+  const flipKey = flip ? flip.key : null;
+  useEffect(() => {
+    if (flipKey === null) {
+      anim.setValue(1);
+      return;
+    }
+    anim.setValue(0);
+    const a = Animated.timing(anim, {
+      toValue: 1,
+      duration: FLIP_MS,
+      easing: Easing.inOut(Easing.quad),
+      useNativeDriver: true,
+    });
+    a.start();
+    return () => a.stop();
+  }, [flipKey, anim]);
+  const scaleX = anim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.05, 1] });
+  const backOpacity = anim.interpolate({ inputRange: [0, 0.5, 0.5001, 1], outputRange: [1, 1, 0, 0] });
 
   /** Ô (x, y) → cột/hàng trên màn hình (hàng 0 ở trên cùng). */
   const toScreen = (i: number) => {
     const x = fileOf(i);
     const y = rankOf(i);
-    return flip ? { col: 8 - x, row: y } : { col: x, row: 9 - y };
+    return rotated ? { col: 8 - x, row: y } : { col: x, row: 9 - y };
   };
   const px = (col: number) => (col + 0.5) * cell;
   const py = (row: number) => (row + 0.5) * cell;
@@ -60,8 +89,8 @@ export const XiangqiBoard = memo(function XiangqiBoard(props: Props) {
     const col = Math.floor(e.nativeEvent.locationX / cell);
     const row = Math.floor(e.nativeEvent.locationY / cell);
     if (col < 0 || col > 8 || row < 0 || row > 9) return;
-    const x = flip ? 8 - col : col;
-    const y = flip ? row : 9 - row;
+    const x = rotated ? 8 - col : col;
+    const y = rotated ? row : 9 - row;
     onSquare(y * 9 + x);
   };
 
@@ -135,12 +164,20 @@ export const XiangqiBoard = memo(function XiangqiBoard(props: Props) {
     const pc = cells[i];
     if (!pc) continue;
     const { cx, cy } = center(i);
+    const box = { position: 'absolute' as const, left: cx - size / 2, top: cy - size / 2, width: size, height: size };
+    if (flip && flip.square === i && !(pc & HIDDEN)) {
+      pieces.push(
+        <Animated.View key={`f${i}`} pointerEvents="none" style={[box, { transform: [{ scaleX }] }]}>
+          <XiangqiPiece code={pieceCode(pc)} size={size} />
+          <Animated.View style={{ position: 'absolute', left: 0, top: 0, opacity: backOpacity }}>
+            <XiangqiPiece code={pieceCode(pc | HIDDEN)} size={size} />
+          </Animated.View>
+        </Animated.View>,
+      );
+      continue;
+    }
     pieces.push(
-      <View
-        key={i}
-        pointerEvents="none"
-        style={{ position: 'absolute', left: cx - size / 2, top: cy - size / 2, width: size, height: size }}
-      >
+      <View key={i} pointerEvents="none" style={box}>
         <XiangqiPiece code={pieceCode(pc)} size={size} />
       </View>,
     );

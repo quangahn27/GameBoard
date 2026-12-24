@@ -1,5 +1,6 @@
 'worklet';
 // Cờ tướng: luật (sinh nước, chiếu, kết thúc ván, ký hiệu) + AI. Xem docs/luat-co-tuong.md.
+// Cũng là engine của cờ úp (docs/luat-co-up.md): bật `Position.up`, quân úp mang bit HIDDEN.
 // Code thuần, không phụ thuộc React.
 
 export type Side = 'r' | 'b';
@@ -16,6 +17,12 @@ export const CANNON = 6;
 export const PAWN = 7;
 export const RED = 0;
 export const BLACK = 8;
+/**
+ * Cờ úp: bit đánh dấu quân úp. Quân úp luôn đứng ở vị trí xuất phát; 3 bit thấp là loại quân cờ tướng
+ * ở vị trí đó, tức cách nó đi. Quân úp đã đi mà chưa biết là quân gì (chỉ có lúc AI tìm nước) là
+ * HIDDEN | màu với loại 0: không đi được, chỉ đứng chắn và bị ăn.
+ */
+export const HIDDEN = 16;
 
 /** Ký hiệu FEN của từng loại quân (chỉ số = loại). */
 const FEN_CHARS = ' kabnrcp';
@@ -33,8 +40,14 @@ const ownHalf = (y: number, color: number) => (color === RED ? y <= 4 : y >= 5);
 const crossed = (y: number, color: number) => (color === RED ? y >= 5 : y <= 4);
 const forward = (color: number) => (color === RED ? 1 : -1);
 
+// Nước đi: from | to << 7. Cờ úp thêm loại thật của quân úp được lật (<< 14) và của quân úp bị ăn (<< 17);
+// 0 là không có hoặc chưa biết (AI sinh nước không kèm hai phần này).
 export const moveFrom = (m: number) => m & 0x7f;
 export const moveTo = (m: number) => (m >> 7) & 0x7f;
+/** Cờ úp: loại quân lật ra khi quân úp đi nước `m` (0 nếu không lật hoặc chưa biết). */
+export const moveReveal = (m: number) => (m >> 14) & 7;
+/** Cờ úp: loại thật của quân úp bị ăn ở nước `m` (0 nếu không ăn quân úp hoặc chưa biết). */
+export const moveCaptureReveal = (m: number) => (m >> 17) & 7;
 const encode = (from: number, to: number) => from | (to << 7);
 
 const ORTHO: ReadonlyArray<readonly [number, number]> = [
@@ -58,11 +71,41 @@ function rand32() {
   seed ^= seed << 5;
   return seed >>> 0;
 }
-const Z_PIECE = new Uint32Array(16 * 90).map(() => rand32());
+// Mã quân tới 31 (quân úp có bit HIDDEN).
+const Z_PIECE = new Uint32Array(32 * 90).map(() => rand32());
 const Z_SIDE = rand32();
+
+/** Giá trị quân (mục 10, nhân 100), chỉ số = loại. Tốt qua sông được cộng thêm ở bảng vị trí. */
+const VALUE = [0, 0, 200, 200, 400, 900, 450, 100];
+/** Cờ úp: số quân mỗi loại được úp của mỗi bên (2 Sĩ, 2 Tượng, 2 Mã, 2 Xe, 2 Pháo, 5 Tốt). */
+const UP_COUNT = [0, 0, 2, 2, 2, 2, 2, 5];
+/** Tên đầy đủ của từng loại quân. */
+export const PIECE_NAME = ['', 'Tướng', 'Sĩ', 'Tượng', 'Mã', 'Xe', 'Pháo', 'Tốt'];
+
+/** Loại quân ở mỗi ô trong thế ban đầu (0 nếu trống). Quân úp ở ô đó đi như loại này. */
+function homeTypes(): Int8Array {
+  const t = new Int8Array(90);
+  const back = [ROOK, KNIGHT, ELEPHANT, ADVISOR, KING, ADVISOR, ELEPHANT, KNIGHT, ROOK];
+  for (let x = 0; x < 9; x++) {
+    t[sq(x, 0)] = back[x];
+    t[sq(x, 9)] = back[x];
+  }
+  for (const x of [1, 7]) {
+    t[sq(x, 2)] = CANNON;
+    t[sq(x, 7)] = CANNON;
+  }
+  for (const x of [0, 2, 4, 6, 8]) {
+    t[sq(x, 3)] = PAWN;
+    t[sq(x, 6)] = PAWN;
+  }
+  return t;
+}
+const HOME_TYPE = homeTypes();
 
 interface Undo {
   move: number;
+  /** Quân ở ô đi trước khi đi (quân úp thì còn bit HIDDEN). */
+  piece: number;
   captured: number;
   half: number;
   hash: number;
@@ -79,7 +122,13 @@ export class Position {
   hist: number[] = [];
   checks: boolean[] = [];
   private stack: Undo[] = [];
-
+  /** Cờ úp: quân úp lật khi đi; Sĩ, Tượng đã lật đi khắp bàn (Sĩ ra ngoài cung, Tượng qua sông). */
+  up = false;
+  /** Cờ úp: túi quân chưa lật của mỗi bên (thông tin công khai), chỉ số = màu | loại. */
+  pool = new Int8Array(16);
+  /** Cờ úp: tổng giá trị và số quân trong túi của Đỏ [0] và Đen [1]. */
+  poolValue = [0, 0];
+  poolCount = [0, 0];
 
   clone(): Position {
     const p = new Position();
@@ -91,7 +140,34 @@ export class Position {
     p.hist = this.hist.slice();
     p.checks = this.checks.slice();
     p.stack = this.stack.slice();
+    p.up = this.up;
+    p.pool = this.pool.slice();
+    p.poolValue = this.poolValue.slice();
+    p.poolCount = this.poolCount.slice();
     return p;
+  }
+
+  /** Cờ úp: đặt túi quân chưa lật của bên `color` (danh sách loại quân). */
+  setPool(color: number, types: number[]): void {
+    const i = color ? 1 : 0;
+    for (let t = 0; t < 8; t++) this.pool[color | t] = 0;
+    this.poolValue[i] = 0;
+    this.poolCount[i] = 0;
+    for (const t of types) this.addToPool(color, t, 1);
+  }
+
+  /** Cờ úp: thêm (`n` = 1) hoặc bớt (`n` = −1) một quân loại `type` trong túi của bên `color`. */
+  private addToPool(color: number, type: number, n: number): void {
+    const i = color ? 1 : 0;
+    this.pool[color | type] += n;
+    this.poolValue[i] += n * VALUE[type];
+    this.poolCount[i] += n;
+  }
+
+  /** Cờ úp: giá trị trung bình của túi quân chưa lật bên `color` (giá trị của một quân úp). */
+  hiddenValue(color: number): number {
+    const i = color ? 1 : 0;
+    return this.poolCount[i] ? Math.round(this.poolValue[i] / this.poolCount[i]) : 0;
   }
 
   toFen(): string {
@@ -107,7 +183,7 @@ export class Position {
         }
         if (empty) row += empty;
         empty = 0;
-        const ch = FEN_CHARS[pc & 7];
+        const ch = pc & HIDDEN ? 'u' : FEN_CHARS[pc & 7];
         row += pc & 8 ? ch : ch.toUpperCase();
       }
       if (empty) row += empty;
@@ -137,12 +213,13 @@ export class Position {
       while (onBoard(x, y)) {
         const pc = b[sq(x, y)];
         if (pc) {
+          // `pc & 15` bỏ bit HIDDEN: quân úp tấn công như quân ở vị trí xuất phát của nó.
           if (screens === 0) {
-            if (pc === (by | ROOK)) return true;
+            if ((pc & 15) === (by | ROOK)) return true;
             if (dx === 0 && pc === (by | KING)) return true;
             screens = 1;
           } else {
-            if (pc === (by | CANNON)) return true;
+            if ((pc & 15) === (by | CANNON)) return true;
             break;
           }
         }
@@ -160,17 +237,33 @@ export class Position {
         [tx + 2 * lx, ty + ly],
         [tx + lx, ty + 2 * ly],
       ]) {
-        if (onBoard(hx, hy) && b[sq(hx, hy)] === (by | KNIGHT)) return true;
+        if (onBoard(hx, hy) && (b[sq(hx, hy)] & 15) === (by | KNIGHT)) return true;
       }
     }
 
     // Tốt: tiến vào ô này, hoặc (đã qua sông) đi ngang vào ô này.
     const pawn = by | PAWN;
     const py = ty - forward(by);
-    if (onBoard(tx, py) && b[sq(tx, py)] === pawn) return true;
+    if (onBoard(tx, py) && (b[sq(tx, py)] & 15) === pawn) return true;
     for (const dx of [-1, 1]) {
       const x = tx + dx;
-      if (onBoard(x, ty) && b[sq(x, ty)] === pawn && crossed(ty, by)) return true;
+      if (onBoard(x, ty) && (b[sq(x, ty)] & 15) === pawn && crossed(ty, by)) return true;
+    }
+
+    // Cờ úp: Sĩ, Tượng đã lật đi khắp bàn nên chiếu được Tướng. (Quân úp ở vị trí Sĩ, Tượng thì
+    // còn ở phần sân mình, không tới được Tướng đối phương.)
+    if (this.up) {
+      for (const [dx, dy] of DIAG) {
+        const x1 = tx + dx;
+        const y1 = ty + dy;
+        if (!onBoard(x1, y1)) continue;
+        const near = b[sq(x1, y1)];
+        if (near === (by | ADVISOR)) return true;
+        if (near) continue; // mắt Tượng bị cản
+        const x2 = x1 + dx;
+        const y2 = y1 + dy;
+        if (onBoard(x2, y2) && b[sq(x2, y2)] === (by | ELEPHANT)) return true;
+      }
     }
     return false;
   }
@@ -200,16 +293,26 @@ export class Position {
         case KING:
           for (const [dx, dy] of ORTHO) if (inPalace(x + dx, y + dy, us)) add(from, x + dx, y + dy);
           break;
-        case ADVISOR:
-          for (const [dx, dy] of DIAG) if (inPalace(x + dx, y + dy, us)) add(from, x + dx, y + dy);
+        case ADVISOR: {
+          // Cờ úp: Sĩ đã lật đi khắp bàn; quân úp ở vị trí Sĩ vẫn chỉ đi trong cung.
+          const free = this.up && !(pc & HIDDEN);
+          for (const [dx, dy] of DIAG) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if (free ? onBoard(nx, ny) : inPalace(nx, ny, us)) add(from, nx, ny);
+          }
           break;
-        case ELEPHANT:
+        }
+        case ELEPHANT: {
+          // Cờ úp: Tượng đã lật được qua sông; vẫn bị cản mắt.
+          const free = this.up && !(pc & HIDDEN);
           for (const [dx, dy] of DIAG) {
             const nx = x + 2 * dx;
             const ny = y + 2 * dy;
-            if (onBoard(nx, ny) && ownHalf(ny, us) && b[sq(x + dx, y + dy)] === 0) add(from, nx, ny);
+            if (onBoard(nx, ny) && (free || ownHalf(ny, us)) && b[sq(x + dx, y + dy)] === 0) add(from, nx, ny);
           }
           break;
+        }
         case KNIGHT:
           for (const [dx, dy] of ORTHO) {
             if (!onBoard(x + dx, y + dy) || b[sq(x + dx, y + dy)]) continue;
@@ -266,11 +369,23 @@ export class Position {
     const pc = b[from];
     const captured = b[to];
     const us = this.side;
-    this.stack.push({ move: m, captured, half: this.half, hash: this.hash });
+    this.stack.push({ move: m, piece: pc, captured, half: this.half, hash: this.hash });
 
-    let h = this.hash ^ Z_PIECE[pc * 90 + from] ^ Z_PIECE[pc * 90 + to] ^ Z_SIDE;
+    // Cờ úp: quân úp lật ngửa ở ô đến. Nước không kèm loại thật (AI đang tìm) thì thành quân chưa rõ.
+    let moved = pc;
+    if (pc & HIDDEN) {
+      const t = moveReveal(m);
+      moved = t ? (pc & 8) | t : (pc & 8) | HIDDEN;
+      if (t) this.addToPool(pc & 8, t, -1);
+    }
+    if (captured & HIDDEN) {
+      const t = moveCaptureReveal(m);
+      if (t) this.addToPool(captured & 8, t, -1);
+    }
+
+    let h = this.hash ^ Z_PIECE[pc * 90 + from] ^ Z_PIECE[moved * 90 + to] ^ Z_SIDE;
     if (captured) h ^= Z_PIECE[captured * 90 + to];
-    b[to] = pc;
+    b[to] = moved;
     b[from] = 0;
     if ((pc & 7) === KING) this.kings[us ? 1 : 0] = to;
     this.half = captured ? 0 : this.half + 1;
@@ -295,11 +410,13 @@ export class Position {
     this.checks.pop();
     const from = moveFrom(u.move);
     const to = moveTo(u.move);
-    const pc = this.b[to];
+    const pc = u.piece;
     this.b[from] = pc;
     this.b[to] = u.captured;
     this.side ^= 8;
     if ((pc & 7) === KING) this.kings[this.side ? 1 : 0] = from;
+    if (pc & HIDDEN && moveReveal(u.move)) this.addToPool(pc & 8, moveReveal(u.move), 1);
+    if (u.captured & HIDDEN && moveCaptureReveal(u.move)) this.addToPool(u.captured & 8, moveCaptureReveal(u.move), 1);
     this.half = u.half;
     this.hash = u.hash;
   }
@@ -314,16 +431,35 @@ export class Position {
     });
   }
 
-  /** Bên còn quân tấn công (Xe, Mã, Pháo, Tốt) không. */
+  /**
+   * Bên còn quân tấn công (Xe, Mã, Pháo, Tốt) không. Cờ úp: quân úp chưa lật cũng tính nếu túi quân
+   * chưa lật của bên đó còn Xe, Mã, Pháo hoặc Tốt (nó có thể là quân tấn công).
+   */
   hasAttackers(color: number): boolean {
+    let hidden = false;
     for (let s = 0; s < 90; s++) {
       const pc = this.b[s];
-      if (pc && (pc & 8) === color) {
-        const t = pc & 7;
-        if (t === ROOK || t === KNIGHT || t === CANNON || t === PAWN) return true;
+      if (!pc || (pc & 8) !== color) continue;
+      if (pc & HIDDEN) {
+        hidden = true;
+        continue;
       }
+      const t = pc & 7;
+      if (t === ROOK || t === KNIGHT || t === CANNON || t === PAWN) return true;
     }
-    return false;
+    const p = this.pool;
+    return hidden && p[color | ROOK] + p[color | KNIGHT] + p[color | CANNON] + p[color | PAWN] > 0;
+  }
+
+  /** Các quân đã bị ăn, theo thứ tự. Quân úp bị ăn thì lấy loại thật nếu nước đi có ghi (cờ úp). */
+  capturedPieces(): number[] {
+    const out: number[] = [];
+    for (const u of this.stack) {
+      if (!u.captured) continue;
+      const t = u.captured & HIDDEN ? moveCaptureReveal(u.move) : 0;
+      out.push(t ? (u.captured & 8) | t : u.captured);
+    }
+    return out;
   }
 
   /**
@@ -348,8 +484,12 @@ export class Position {
   }
 }
 
-/** Thế cờ từ chuỗi FEN. (Hàm thường, không phải static của Position: worklet không giữ phương thức static.) */
-export function positionFromFen(fen: string): Position {
+/**
+ * Thế cờ từ chuỗi FEN. (Hàm thường, không phải static của Position: worklet không giữ phương thức static.)
+ * `up`: thế cờ úp. Khi đó `U`/`u` là quân úp của Đỏ/Đen (phải đứng ở vị trí xuất phát của bên đó) và túi
+ * quân chưa lật của mỗi bên = 15 quân ban đầu trừ các quân đã lật đang có trên bàn (đổi bằng `setPool`).
+ */
+export function positionFromFen(fen: string, up = false): Position {
   const p = new Position();
   const [placement, side, , , half] = fen.trim().split(/\s+/);
   const rows = placement.split('/');
@@ -360,13 +500,33 @@ export function positionFromFen(fen: string): Position {
       if (ch >= '1' && ch <= '9') x += Number(ch);
       else {
         const color = ch === ch.toLowerCase() ? BLACK : RED;
-        const type = FEN_CHARS.indexOf(ch.toLowerCase());
-        p.b[sq(x, y)] = color | type;
-        if (type === KING) p.kings[color ? 1 : 0] = sq(x, y);
+        const s = sq(x, y);
+        if (ch === 'u' || ch === 'U') {
+          const home = HOME_TYPE[s];
+          if (!up || !home || home === KING || !ownHalf(y, color)) throw new Error(`Quân úp sai chỗ: ${x},${y}`);
+          p.b[s] = color | HIDDEN | home;
+        } else {
+          const type = FEN_CHARS.indexOf(ch.toLowerCase());
+          p.b[s] = color | type;
+          if (type === KING) p.kings[color ? 1 : 0] = s;
+        }
         x++;
       }
     }
   });
+  if (up) {
+    p.up = true;
+    for (const color of [RED, BLACK]) {
+      const left = UP_COUNT.slice();
+      for (let s = 0; s < 90; s++) {
+        const pc = p.b[s];
+        if (pc && (pc & 8) === color && !(pc & HIDDEN)) left[pc & 7] = Math.max(0, left[pc & 7] - 1);
+      }
+      const types: number[] = [];
+      for (let t = ADVISOR; t <= PAWN; t++) for (let k = 0; k < left[t]; k++) types.push(t);
+      p.setPool(color, types);
+    }
+  }
   p.side = side === 'b' ? BLACK : RED;
   p.half = half ? Number(half) : 0;
   p.hash = p.computeHash();
@@ -375,11 +535,69 @@ export function positionFromFen(fen: string): Position {
   return p;
 }
 
-/** Thế cờ sau khi đi lần lượt các nước `moves` từ thế ban đầu (dùng để dựng lại ván ở luồng AI). */
-export function positionFromMoves(moves: number[]): Position {
-  const p = positionFromFen(START_FEN);
+/** Cờ úp: thế ban đầu, hai Tướng ngửa, 15 quân mỗi bên úp ở vị trí xuất phát (docs/luat-co-up.md mục 1). */
+export const UP_START_FEN = 'uuuukuuuu/9/1u5u1/u1u1u1u1u/9/9/U1U1U1U1U/1U5U1/9/UUUUKUUUU w - - 0 1';
+
+export function upStartPosition(): Position {
+  return positionFromFen(UP_START_FEN, true);
+}
+
+/**
+ * Thế cờ sau khi đi lần lượt các nước `moves` từ thế ban đầu (dùng để dựng lại ván ở luồng AI).
+ * Cờ úp (`up`): các nước mang sẵn loại quân đã lật (thông tin công khai), không cần biết quân úp còn lại.
+ */
+export function positionFromMoves(moves: number[], up = false): Position {
+  const p = up ? upStartPosition() : positionFromFen(START_FEN);
   for (const m of moves) p.make(m);
   return p;
+}
+
+/** Số giả ngẫu nhiên trong [0, 1) từ hạt (mulberry32), để xáo quân cờ úp lặp lại được. */
+function seededRandom(seed: number): () => number {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Cờ úp: xáo 15 quân của mỗi bên theo hạt `seed` (mục 5). Trả về loại thật của quân úp ở từng ô
+ * xuất phát (0 ở các ô khác). Cùng hạt thì cùng kết quả, nên đi lại rồi đi lại nước cũ vẫn lật ra quân cũ.
+ */
+export function dealFromSeed(seed: number): Int8Array {
+  const rand = seededRandom(seed);
+  const deal = new Int8Array(90);
+  for (const color of [RED, BLACK]) {
+    const bag: number[] = [];
+    for (let t = ADVISOR; t <= PAWN; t++) for (let k = 0; k < UP_COUNT[t]; k++) bag.push(t);
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = bag[i];
+      bag[i] = bag[j];
+      bag[j] = tmp;
+    }
+    let k = 0;
+    for (let s = 0; s < 90; s++) {
+      const home = HOME_TYPE[s];
+      if (home && home !== KING && ownHalf(rankOf(s), color)) deal[s] = bag[k++];
+    }
+  }
+  return deal;
+}
+
+/**
+ * Cờ úp: ghi vào nước `m` (của thế `p`) loại thật của quân úp được lật và của quân úp bị ăn, lấy từ `deal`.
+ * Chỉ bên giữ `deal` (luồng giao diện) gọi hàm này; AI chỉ nhận các nước đã đi.
+ */
+export function revealMove(p: Position, m: number, deal: ArrayLike<number>): number {
+  const from = moveFrom(m);
+  const to = moveTo(m);
+  const flip = p.b[from] & HIDDEN ? deal[from] : 0;
+  const cap = p.b[to] & HIDDEN ? deal[to] : 0;
+  return encode(from, to) | (flip << 14) | (cap << 17);
 }
 
 export function perft(p: Position, depth: number): number {
@@ -447,7 +665,10 @@ const LETTER: Record<number, string> = {
 /** Số cột theo góc nhìn của bên đi (1..9, từ phải sang trái). */
 const colNumber = (x: number, color: number) => (color === RED ? 9 - x : x + 1);
 
-/** Ký hiệu kiểu Việt Nam, ví dụ "P2-5", "M8.7", "Xt/1". Gọi trước khi đi nước `m`. */
+/**
+ * Ký hiệu kiểu Việt Nam, ví dụ "P2-5", "M8.7", "Xt/1". Gọi trước khi đi nước `m`.
+ * Cờ úp: quân úp ghi theo quân ở vị trí xuất phát, thêm "Úp" và quân lật ra nếu nước có ghi, ví dụ "Úp X1.1 → Pháo".
+ */
 export function notation(p: Position, m: number): string {
   const from = moveFrom(m);
   const to = moveTo(m);
@@ -471,16 +692,19 @@ export function notation(p: Position, m: number): string {
   }
 
   const dy = (ty - fy) * forward(color);
-  if (dy === 0) return `${LETTER[type]}${where}-${colNumber(tx, color)}`;
-  const sign = dy > 0 ? '.' : '/';
-  const straight = type === KING || type === ROOK || type === CANNON || type === PAWN;
-  return `${LETTER[type]}${where}${sign}${straight ? Math.abs(dy) : colNumber(tx, color)}`;
+  let text: string;
+  if (dy === 0) text = `${LETTER[type]}${where}-${colNumber(tx, color)}`;
+  else {
+    const sign = dy > 0 ? '.' : '/';
+    const straight = type === KING || type === ROOK || type === CANNON || type === PAWN;
+    text = `${LETTER[type]}${where}${sign}${straight ? Math.abs(dy) : colNumber(tx, color)}`;
+  }
+  if (!(pc & HIDDEN)) return text;
+  const shown = moveReveal(m);
+  return shown ? `Úp ${text} → ${PIECE_NAME[shown]}` : `Úp ${text}`;
 }
 
 // ───────────────────────────── AI: đánh giá ─────────────────────────────
-
-/** Giá trị quân (mục 10, nhân 100). Tốt qua sông được cộng thêm ở bảng vị trí. */
-const VALUE = [0, 0, 200, 200, 400, 900, 450, 100];
 
 /** Điểm vị trí theo góc nhìn bên Đỏ (y = 0 là hàng đáy của Đỏ). Bên Đen lấy đối xứng y → 9 − y. */
 function positional(type: number, x: number, y: number, endgame: boolean): number {
@@ -504,6 +728,18 @@ function positional(type: number, x: number, y: number, endgame: boolean): numbe
   }
 }
 
+/** Cờ úp: điểm vị trí trung bình của một quân chưa rõ ở (x, y) (góc nhìn bên `color`), theo túi quân chưa lật. */
+function expectedPositional(p: Position, color: number, x: number, y: number, endgame: boolean): number {
+  const n = p.poolCount[color ? 1 : 0];
+  if (!n) return 0;
+  let sum = 0;
+  for (let t = ADVISOR; t <= PAWN; t++) {
+    const k = p.pool[color | t];
+    if (k) sum += k * positional(t, x, y, endgame);
+  }
+  return Math.round(sum / n);
+}
+
 export function evaluate(p: Position): number {
   let score = 0;
   let pieces = 0;
@@ -512,6 +748,9 @@ export function evaluate(p: Position): number {
     if (pc && (pc & 7) !== PAWN && (pc & 7) !== KING) pieces++;
   }
   const endgame = pieces <= 6;
+  // Cờ úp: quân úp tính bằng giá trị trung bình của túi quân chưa lật bên đó (docs/luat-co-up.md mục 8).
+  const hiddenRed = p.up ? p.hiddenValue(RED) : 0;
+  const hiddenBlack = p.up ? p.hiddenValue(BLACK) : 0;
   for (let s = 0; s < 90; s++) {
     const pc = p.b[s];
     if (!pc) continue;
@@ -519,7 +758,12 @@ export function evaluate(p: Position): number {
     const red = (pc & 8) === RED;
     const x = fileOf(s);
     const y = red ? rankOf(s) : 9 - rankOf(s);
-    const v = VALUE[type] + positional(type, x, y, endgame);
+    let v: number;
+    if (pc & HIDDEN) {
+      v = red ? hiddenRed : hiddenBlack;
+      // Quân vừa lật mà máy chưa biết là gì (loại 0): cộng điểm vị trí trung bình theo túi quân chưa lật.
+      if (type === 0) v += expectedPositional(p, pc & 8, x, y, endgame);
+    } else v = VALUE[type] + positional(type, x, y, endgame);
     score += red ? v : -v;
   }
   return p.side === RED ? score : -score;
@@ -558,12 +802,17 @@ class Searcher {
     return this.stopped;
   }
 
+  /** Giá trị quân để sắp nước ăn quân; quân úp lấy giá trị trung bình của túi (cờ úp). */
+  private value(pc: number): number {
+    return pc & HIDDEN ? this.p.hiddenValue(pc & 8) : VALUE[pc & 7];
+  }
+
   private order(moves: number[], ply: number, first: number): void {
     const b = this.p.b;
     const score = (m: number) => {
       if (m === first) return 1e9;
       const victim = b[moveTo(m)];
-      if (victim) return 1e8 + VALUE[victim & 7] * 10 - VALUE[b[moveFrom(m)] & 7] / 10;
+      if (victim) return 1e8 + this.value(victim) * 10 - this.value(b[moveFrom(m)]) / 10;
       if (this.killers[ply][0] === m) return 9e7;
       if (this.killers[ply][1] === m) return 8e7;
       return this.history[b[moveFrom(m)] * 90 + moveTo(m)];
@@ -588,6 +837,15 @@ class Searcher {
       return checker === p.side ? -MATE + ply : MATE - ply;
     }
     return null;
+  }
+
+  /**
+   * Độ sâu còn lại sau nước `m` (vừa đi). Cờ úp: máy không biết quân vừa lật là gì (nó thành quân chưa rõ,
+   * đứng yên, tính giá trị trung bình), nên sau nước lật chỉ xét thêm 1 nước đáp trả rồi các nước ăn quân:
+   * đủ thấy đòn chiếu bí ngay, mà không đánh giá sai các thế có nhiều quân chưa rõ (docs/luat-co-up.md mục 8).
+   */
+  private childDepth(m: number, depth: number): number {
+    return this.p.b[moveTo(m)] & HIDDEN ? Math.min(depth - 1, 1) : depth - 1;
   }
 
   quiesce(alpha: number, beta: number, ply: number): number {
@@ -631,7 +889,7 @@ class Searcher {
     for (const m of moves) {
       if (!p.make(m)) continue;
       legal++;
-      const score = -this.search(depth - 1, -beta, -alpha, ply + 1);
+      const score = -this.search(this.childDepth(m, depth), -beta, -alpha, ply + 1);
       p.unmake();
       if (this.stopped) return 0;
       if (score > alpha) {
@@ -680,7 +938,7 @@ class Searcher {
       for (const m of moves) {
         p.make(m);
         const a = noise ? -INF : alpha;
-        const score = -this.search(depth - 1, -INF, -a, 1) + jitter.get(m)!;
+        const score = -this.search(this.childDepth(m, depth), -INF, -a, 1) + jitter.get(m)!;
         p.unmake();
         if (this.stopped) {
           complete = false;

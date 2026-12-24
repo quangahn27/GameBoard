@@ -24,7 +24,8 @@ Cờ úp (cờ tướng úp) là biến thể của cờ tướng. Mọi luật 
 
   Với Đen thì lấy đối xứng `y → 9 − y`.
 - Quân úp chỉ đứng ở đúng vị trí xuất phát. Đi xong một nước là nó **lật ngửa**, nên không bao giờ có quân úp đứng ở chỗ khác.
-- Quân úp vẫn **tính là quân** khi xét chiếu: nó chiếu được Tướng theo cách đi ở bảng trên, làm ngòi cho Pháo, cản chân Mã, cản mắt Tượng, che mặt Tướng.
+- Quân úp vẫn **tính là quân** khi xét chiếu: nó tấn công theo cách đi ở bảng trên, làm ngòi cho Pháo, cản chân Mã, cản mắt Tượng, che mặt Tướng.
+- Quân úp đứng yên thì không bao giờ chiếu được Tướng đối phương: nó chỉ đứng ở vị trí xuất phát, không tới được cung bên kia. Nhưng nó có thể **lật ra rồi chiếu ngay**. Ví dụ Tốt úp giữa `(4,3)` tiến lên `(4,4)` và lật ra Pháo: Pháo chiếu Tướng Đen, ngòi là Tốt úp `(4,6)` của Đen.
 
 ## 3. Lật quân
 
@@ -55,21 +56,55 @@ Ngoại lệ hết giờ: xử hòa khi đối phương **không còn quân tấ
 - Quân úp dùng `assets/pieces/co-up/rBack.svg` (viền đỏ) và `bBack.svg` (viền đen), mặt lưng không có chữ.
 - Lật quân có hoạt ảnh lật (khoảng 300 ms).
 - Khay quân bị ăn của mỗi bên hiện ở cạnh bàn.
-- Ký hiệu nước đi giống cờ tướng. Nếu nước đó lật quân thì thêm tên quân lật ra, ví dụ "Đỏ Úp X1+1 → Pháo".
+- Ký hiệu nước đi giống cờ tướng (dấu `.` `/` `-` như [luat-co-tuong.md](luat-co-tuong.md) mục 8). Quân úp ghi theo quân ở vị trí xuất phát, thêm "Úp" và tên quân lật ra, ví dụ "Đỏ Úp X1.1 → Pháo". Ăn quân úp thì thêm tên quân bị ăn: "Đen Úp P8.7 → Pháo, ăn Sĩ".
+
+Cách làm trong app:
+
+- Dùng chung `XiangqiBoard` với cờ tướng. Quân có bit `HIDDEN` vẽ bằng mặt lưng. Prop `flip` chạy hoạt ảnh lật 300 ms ở ô đến: thu bề ngang về 0 với mặt lưng, rồi mở ra mặt quân.
+- Hai khay quân bị ăn nằm trên và dưới bàn, trong khung gỗ. Khay của mỗi bên nằm phía bên đó, chứa quân bên đó đã ăn, xếp Xe, Pháo, Mã, Tượng, Sĩ, Tốt.
+- Đầu ván, dòng phụ nhắc "Quân úp đi như quân cờ tướng ở vị trí đó".
+- Máy chờ 350 ms sau nước của người chơi, để hoạt ảnh lật xong rồi mới đi.
 
 ## 8. AI
 
-- Dùng lại engine cờ tướng, thêm loại quân "úp" (cách đi theo vị trí như mục 2).
-- **Máy không được biết quân úp là gì**, kể cả quân của chính nó. Engine chỉ nhận thông tin công khai: vị trí quân úp và **túi quân chưa lật** của mỗi bên (bao nhiêu Xe, Mã... chưa lộ).
+- Dùng lại engine cờ tướng ([src/games/xiangqi/engine.ts](../src/games/xiangqi/engine.ts)), bật `Position.up`:
+  - Quân úp = màu | `HIDDEN` (16) | loại quân ở vị trí xuất phát. Vì vậy bộ sinh nước và hàm kiểm tra chiếu dùng được nguyên cho quân úp.
+  - Sĩ, Tượng đã lật thì đi khắp bàn và chiếu được Tướng.
+  - Nước đi mang thêm loại quân lật ra (bit 14–16) và loại thật của quân úp bị ăn (bit 17–19).
+  - Cách xáo (`dealFromSeed`) chỉ nằm ở luồng giao diện. `revealMove` ghi loại quân lật vào nước đi ngay lúc đi.
+- **Máy không được biết quân úp là gì**, kể cả quân của chính nó. Luồng AI chỉ nhận danh sách nước đã đi, kèm các quân đã lật (thông tin công khai), rồi dựng lại thế bằng `positionFromMoves(moves, true)`. Từ đó nó biết vị trí quân úp và **túi quân chưa lật** của mỗi bên (bao nhiêu Xe, Mã... chưa lộ).
 - Giá trị của quân úp = giá trị trung bình của túi quân chưa lật bên đó.
-- Khi tìm nước, nước lật quân được chấm theo giá trị trung bình (không thử từng khả năng). Tìm kiếm dừng ở nút lật quân rồi đánh giá theo kỳ vọng, nên độ sâu thực tế nông hơn cờ tướng. Như vậy là chấp nhận được.
+- Khi tìm nước, máy không thử từng khả năng lật ra:
+  - Quân úp máy cho đi trong lúc tìm thành quân "chưa rõ" (loại 0). Quân này đứng yên, chỉ chắn đường và bị ăn.
+  - Giá trị quân chưa rõ = giá trị trung bình của túi, cộng điểm vị trí trung bình theo túi (đánh giá theo kỳ vọng).
+- Sau nước lật quân, máy chỉ xét thêm **1 nước đáp trả** rồi các nước ăn quân, thay vì dừng hẳn ở nút lật:
+  - Dừng hẳn thì máy không thấy đối phương dọa chiếu bí ngay. Ví dụ: đã thấy máy bị hai Pháo chiếu bí ở cột giữa vì nước lật trông "an toàn".
+  - Xét sâu hẳn thì quân chưa rõ đứng yên quá lâu, nên máy ngại lật quân.
+  - Đo ở mức Khó, 60 ms mỗi nước, 48 ván, mỗi cách xáo chơi 2 ván đổi bên:
+    - Thêm 1 nước thắng bản dừng hẳn 30,5/48.
+    - Thêm 2 nước so với thêm 1 nước: 24,5/48, ngang nhau.
+- Độ sâu đạt được:
+  - Thế đầu: hầu hết là nước lật nên cây rất nhỏ, mức Khó xong 32 lớp chỉ với khoảng 16 nghìn nút.
+  - Giữa ván (sau 30 nước), trên máy tính: 6 lớp ở 0,3 giây, 7 lớp ở 1,5 giây.
 - Độ khó giống cờ tướng (Dễ / Trung bình / Khó: 0,3 / 0,8 / 1,5 giây).
+- Hết giờ và tự động hòa vì hết quân tấn công (`hasAttackers`): quân úp tính là có thể tấn công nếu túi quân chưa lật bên đó còn Xe, Mã, Pháo hoặc Tốt.
 
 ## 9. Kiểm thử
 
+[tests/coup.test.ts](../tests/coup.test.ts), 15 test:
+
 - Quân úp đi đúng luật theo vị trí (đủ 6 loại vị trí, cả hai bên).
-- Lật đúng quân theo hạt ngẫu nhiên. Đi lại rồi đi lại cùng nước thì lật ra cùng quân.
-- Sĩ lật ra ngoài cung đi được khắp bàn. Tượng đã lật qua được sông.
-- Quân úp chiếu Tướng, làm ngòi Pháo, cản chân Mã.
-- Máy không đọc được quân úp: chạy AI với hai hạt ngẫu nhiên khác nhau ở cùng một thế công khai thì máy chọn cùng một nước (khi không có nhiễu).
-- Perft nhỏ ở thế đầu (độ sâu 1–2) với số nút tính tay.
+- Lật đúng quân theo hạt ngẫu nhiên. Đi lại rồi đi lại cùng nước thì lật ra cùng quân; túi quân, khóa Zobrist được khôi phục.
+- Quân đã lật đi theo luật của chính nó. Sĩ lật ra ngoài cung đi được khắp bàn. Tượng đã lật qua được sông, vẫn bị cản mắt. Sĩ, Tượng đã lật chiếu được Tướng.
+- Quân úp lật ra Pháo chiếu Tướng, ngòi là quân úp của đối phương. Đen chỉ còn đúng 6 nước chặn.
+- Quân úp cản chân Mã, chắn đường Xe (bị ghim thì không được đi).
+- Máy không đọc được quân úp: hai cách xáo khác nhau ở các quân chưa lật, cùng các nước đã đi, thì thế công khai giống hệt, máy chọn cùng một nước với cùng điểm.
+- Perft ở thế đầu:
+  - Máy chưa biết quân lật ra: độ sâu 1 = 44, độ sâu 2 = 1 926. Tính tay: 1 920 như cờ tướng, cộng 3 nước của Đen sau mỗi nước Pháo úp ăn Mã úp. Quân lật ra chưa rõ không chiếu được, nên Tượng `(2,9)`/`(6,9)` (2 nước) và Sĩ `(3,9)`/`(5,9)` lên `(4,8)` không còn bị cấm như khi đó là Pháo.
+  - Xáo giống hệt cờ tướng (quân lật ra đúng quân ở vị trí đó): 44, 1 920, 79 666, đúng bằng cờ tướng. Đã thử tới độ sâu 4 = 3 290 240.
+  - Đổi chỗ Pháo `(7,2)` với Tốt `(0,3)`: 1 923.
+- Ký hiệu "Úp X1.1 → Pháo", cột của Đen.
+- Hết quân tấn công: quân úp tính theo túi quân chưa lật.
+- 200 ván ngẫu nhiên: túi quân luôn khớp số quân úp trên bàn, quân úp chỉ đứng ở vị trí xuất phát, đi lại khôi phục đúng.
+- AI tìm 3 lớp không nhiễu thắng mức Dễ (6 ván, tìm theo độ sâu nên không phụ thuộc tốc độ máy).
+- Bộ test cờ tướng vẫn chạy trên engine chung (perft tới độ sâu 4) để bảo đảm thêm cờ úp không làm sai cờ tướng.

@@ -19,6 +19,7 @@ import { CoLatGame } from './colat/CoLatGame';
 import { CoLatIcon } from './colat/CoLatBoard';
 import { CoDamGame } from './codam/CoDamGame';
 import { CoDamIcon } from './codam/CoDamBoard';
+import { CoUpGame, CoUpIcon } from './coup/CoUpGame';
 import { useTheme } from '../ui/theme';
 
 export interface GameProps {
@@ -97,5 +98,12 @@ export const GAMES: GameDefinition[] = [
     subtitle: 'Luật quốc tế, bàn 10×10 hoặc 8×8',
     Icon: CoDamIcon,
     Component: CoDamGame,
+  },
+  {
+    id: 'coup',
+    title: 'Cờ úp',
+    subtitle: 'Cờ tướng úp: lật quân khi đi',
+    Icon: CoUpIcon,
+    Component: CoUpGame,
   },
 ];
