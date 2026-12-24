@@ -1,0 +1,105 @@
+# Luật Ô ăn quan: đặc tả cho GameBoard
+
+Ô ăn quan có nhiều luật địa phương. Dưới đây là bộ luật phổ biến nhất, chốt riêng cho app. Các điểm có nhiều cách chơi được ghi rõ ở mục 8 ("Cần chốt").
+
+## 1. Bàn chơi
+
+```
+        ┌────┬────┬────┬────┬────┐
+  ╭─────┤ 11 │ 10 │  9 │  8 │  7 ├─────╮
+  │  Q0 ├────┼────┼────┼────┼────┤ Q6  │
+  ╰─────┤  1 │  2 │  3 │  4 │  5 ├─────╯
+        └────┴────┴────┴────┴────┘
+                 ↑ Người chơi A
+```
+
+- 10 **ô dân** xếp thành 2 hàng, mỗi hàng 5 ô. Hai đầu là 2 **ô quan** hình bán nguyệt.
+- Tọa độ trong code: mảng vòng 12 ô theo **ngược chiều kim đồng hồ** khi nhìn từ phía A: `0` = quan trái, `1..5` = hàng của A (trái sang phải), `6` = quan phải, `7..11` = hàng của B (phải sang trái).
+- A sở hữu ô `1..5`, B sở hữu ô `7..11`. Ô quan không thuộc về ai.
+
+## 2. Thế ban đầu
+
+- Mỗi ô dân có **5 dân** (sỏi nhỏ). Tổng cộng 50 dân.
+- Mỗi ô quan có **1 quan** (viên lớn), không có dân.
+- Giá trị khi tính điểm: **quan = 10 điểm, dân = 1 điểm**. Tổng điểm trên bàn là 70.
+- Bên đi trước chọn ở màn hình thiết lập. Đổi bên đi trước sau mỗi ván, giống các game khác.
+
+## 3. Một lượt đi
+
+1. Chọn một **ô dân của mình còn quân**. Không được bốc ô quan.
+2. Chọn **hướng rải**: sang trái hoặc sang phải (tức là thuận hay ngược chiều kim đồng hồ).
+3. Bốc **toàn bộ** quân trong ô đó, rải lần lượt mỗi ô 1 viên theo hướng đã chọn, kể cả ô quan và ô của đối phương. Khi rải chỉ rải dân, quan không bao giờ bị bốc lên.
+4. Rải hết viên cuối cùng, xét **ô kế tiếp** (gọi là ô `n`) theo cùng hướng:
+   - **Ô `n` là ô dân và còn quân:** bốc hết ô `n`, rải tiếp như bước 3.
+   - **Ô `n` là ô quan** (dù trống hay còn quân): **hết lượt**.
+   - **Ô `n` trống:** xét ô sau nó (ô `n+1`):
+     - Ô `n+1` có quân (dân hoặc quan): **ăn** hết quân trong ô `n+1`. Sau đó nếu ô `n+2` trống và ô `n+3` có quân thì ăn tiếp ô `n+3`, cứ thế (**ăn dây**). Gặp hai ô có quân liền nhau, hoặc hai ô trống liền nhau, thì dừng.
+     - Ô `n+1` cũng trống: **hết lượt**.
+5. Quân ăn được để vào kho riêng của người chơi, không quay lại bàn.
+
+## 4. Hết dân phải rải lại
+
+- Đầu lượt của một bên mà **5 ô dân của bên đó đều trống**, thì bên đó phải lấy **5 dân trong kho** của mình, rải vào mỗi ô 1 viên rồi mới đi tiếp.
+- Kho có ít hơn 5 dân (quan không dùng để rải): **vay** đối phương cho đủ 5. Số vay được trừ vào điểm của bên vay khi kết thúc ván.
+- Cả hai bên đều không đủ để rải hoặc cho vay: ván kết thúc ngay (mục 5).
+
+## 5. Kết thúc ván và tính điểm
+
+- Ván kết thúc khi **cả hai ô quan đều đã bị ăn hết** (trống cả quan lẫn dân), theo câu "hết quan tàn dân, thu quân kéo về".
+- Khi đó, dân còn trên hàng của bên nào thì cộng vào kho của bên đó.
+- Điểm = 10 × số quan + số dân trong kho − số dân đã vay.
+- Điểm cao hơn thì **thắng**, bằng nhau thì **hòa**.
+
+| Tình huống | Kết quả |
+| --- | --- |
+| Hết hai quan, tính điểm | Bên nhiều điểm hơn **thắng**, bằng điểm **hòa** |
+| Không bên nào rải lại được (mục 4) | Thu quân, tính điểm như trên |
+| Xin thua | Bên xin thua **thua** |
+| Thỏa thuận hòa | **Hòa** |
+| Hết giờ | Bên hết giờ **thua**, không có ngoại lệ |
+
+## 6. Giới hạn chống lặp vô hạn
+
+- Về lý thuyết một lượt rải có thể bốc và rải mãi không dừng. App giới hạn **mỗi lượt tối đa 100 lần bốc**. Chạm giới hạn thì hết lượt, quân để nguyên trên bàn.
+- Giới hạn này gần như không bao giờ gặp trong ván thật, chỉ để engine không treo.
+
+## 7. Giao diện
+
+- Bàn vẽ bằng code (khung gỗ, 10 ô vuông, 2 ô bán nguyệt). Quân dùng `assets/pieces/o-an-quan/` (`dan.svg`, `quan.svg`). Ô nào trên 12 dân thì vẽ đống quân và hiện số đếm ở góc ô.
+- Chạm ô dân của mình → hiện **2 mũi tên** trái/phải trên ô đó → chạm mũi tên để đi. Chạm ô khác để đổi lựa chọn.
+- **Hoạt ảnh rải quân:** từng viên bay sang ô kế tiếp, khoảng 120 ms mỗi viên. Có thể chạm bàn để bỏ qua hoạt ảnh. Ô bị ăn nhấp nháy trước khi quân bay về kho.
+- Kho của mỗi bên hiện ở cạnh hàng của bên đó: số quan, số dân, tổng điểm.
+- Hai người chơi: B ngồi đối diện. Kho và chữ của B xoay 180°.
+- Đi lại: với máy thì lùi về lượt của bạn, hai người thì lùi 1 lượt (lùi cả việc rải lại ở mục 4 nếu có).
+
+## 8. Cần chốt
+
+| Điểm | Mặc định trong tài liệu này | Cách khác |
+| --- | --- | --- |
+| Giá trị quan | 10 dân | 5 dân |
+| **Quan non** | **Không áp dụng**: ô quan có quân là ăn được ngay | Ô quan chỉ có quan mà dưới 5 dân thì chưa được ăn (rải tới đó coi như ô có quân, hết lượt) |
+| Quan có bị rải đè dân | Có, rải qua ô quan bình thường | Bỏ qua ô quan khi rải |
+| Hết dân mà không đủ để rải | Vay đối phương | Bên đó thua luôn |
+
+## 9. AI
+
+- Mỗi lượt có tối đa 10 nước (5 ô × 2 hướng), cây trò chơi nhỏ, nên dùng **alpha-beta** sâu dần theo thời gian, giống các game khác.
+- Hàm đánh giá: chênh lệch điểm trong kho (quan × 10 + dân) + một phần nhỏ số dân còn trên hàng mình (giữ quân để không phải vay) − phạt nếu sắp phải rải lại.
+- Độ khó:
+  | Mức | Độ sâu | Thời gian tối đa | Nhiễu |
+  | --- | --- | --- | --- |
+  | Dễ | 1 lượt | 0,3 giây | chọn ngẫu nhiên trong 3 nước tốt nhất |
+  | Trung bình | 3 lượt | 0,8 giây | nhỏ |
+  | Khó | không giới hạn | 1,5 giây | không |
+- Nhận hòa: đồng ý khi máy không hơn quá 3 điểm.
+
+## 10. Kiểm thử
+
+- Rải đúng: ô cuối rơi vào quan thì hết lượt, ô kế tiếp có dân thì bốc tiếp.
+- Ăn một ô, ăn dây 2 và 3 ô, ăn ô quan (có và không có dân kèm theo).
+- Dừng khi gặp hai ô trống liền nhau.
+- Rải vòng qua cả bàn (ô có trên 11 quân).
+- Hết dân phải rải lại, vay, và trừ điểm vay khi kết thúc.
+- Kết thúc ván khi hết hai quan, thu dân còn lại đúng bên.
+- Tổng quân luôn bảo toàn: dân trên bàn + dân trong hai kho = 50, quan trên bàn + quan trong hai kho = 2, sau mọi nước đi trong 1 000 ván ngẫu nhiên.
+- Giới hạn 100 lần bốc: dựng thế lặp và kiểm tra lượt kết thúc.

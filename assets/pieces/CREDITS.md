@@ -25,3 +25,15 @@
 
 ## Caro: `caro/`
 - `x.svg`, `o.svg`: tự vẽ cho GameBoard.
+
+## Các game mới: tự vẽ cho GameBoard
+
+Tất cả là SVG tự vẽ, khung `viewBox="0 0 100 100"`, cùng tông gỗ với app.
+
+| Thư mục | File | Mô tả |
+| --- | --- | --- |
+| `o-an-quan/` | `dan.svg`, `quan.svg` | Dân: viên sỏi xám nhỏ. Quan: viên tròn lớn màu đồng. |
+| `co-ganh/` | `a.svg`, `b.svg` | Quân tròn đỏ (A) và xanh (B), cùng màu với X và O của caro. |
+| `co-up/` | `rBack.svg`, `bBack.svg` | Mặt lưng quân úp, cùng khung với bộ quân cờ tướng, viền trong đỏ hoặc đen. Mặt ngửa dùng lại `xiangqi/`. |
+| `co-lat/` | `black.svg`, `white.svg` | Quân tròn đen và trắng. |
+| `co-dam/` | `wM.svg`, `bM.svg`, `wK.svg`, `bK.svg` | Quân thường (M) và Vua (K, có vương miện), trắng (w) và đen (b). |
