@@ -41,7 +41,7 @@ Dùng chung cho mọi game có AI: cờ vua, cờ tướng, cờ caro, và các 
 
 - `MatchConfig` của `useMatch` có thêm `aiHint(timeMs) → Promise<nước | null>` và `hintTimeLimitMs` (thời gian nghĩ mức Khó). Game nào không có `aiHint` thì không hiện nút.
 - `useMatch` trả thêm `showHint`, `canHint`, `hinting`, `hint` (nước gợi ý hoặc null) và `requestHint()`. Gợi ý gắn với thế cờ lúc bấm (số ván + số nước). Có nước đi, Đi lại, ván mới, tạm dừng hoặc kết thúc ván thì kết quả đang tính bị bỏ, gợi ý đang hiện bị xóa.
-- Thời gian tính: `hintThinkTime` trong `shared/clock.ts`. Điều kiện bấm: `canHintFor` trong `shared/session.ts`.
+- Thời gian tính: `hintThinkTime` trong `libs/match/clock.ts`. Điều kiện bấm: `canHintFor` trong `libs/match/session.ts`.
 - `PlayLayout` hiện nút "Gợi ý" (đang tính thì hiện "Gợi ý…"). Bàn cờ từng game tự vẽ phần tô sáng: cờ vua và cờ tướng nhận `hintMove`, vẽ ô màu `sqHint` và mũi tên `HintArrow`; caro nhận `hint`, vẽ ô màu kèm quân mờ; cờ lật nhận `hint` và `hintColor` (màu bên tới lượt), vẽ ô màu kèm quân mờ, bỏ chấm ô đặt được ở ô đó.
 - Gợi ý chạy chung luồng AI với máy. Nếu người chơi đi ngay trong lúc gợi ý đang tính, máy phải chờ gợi ý tính xong (tối đa 1,5 giây) rồi mới bắt đầu nghĩ.
 

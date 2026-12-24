@@ -32,13 +32,15 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 280,
           "resizeMode": "contain",
-          "backgroundColor": "#F1E6CF",
+          "backgroundColor": "#F6F4F1",
           "dark": {
             "image": "./assets/splash-icon.png",
-            "backgroundColor": "#1A130C"
+            "backgroundColor": "#141210"
           }
         }
-      ]
-    ]
+      ],
+      "expo-router"
+    ],
+    "scheme": "gameboard"
   }
 }

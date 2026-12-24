@@ -14,8 +14,8 @@ import {
   replay,
   undo,
   resign,
-} from '../src/games/caro/engine.ts';
-import { chooseMove, smallValue } from '../src/games/caro/ai.ts';
+} from '../libs/engines/caro/engine.ts';
+import { chooseMove, smallValue } from '../libs/engines/caro/ai.ts';
 
 const BIG = CARO_MODES['15x15'];
 const SMALL = CARO_MODES['3x3'];

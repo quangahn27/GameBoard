@@ -1,4 +1,4 @@
-// Test luật và AI Ô ăn quan (src/games/oanquan/engine.ts), theo docs/luat-o-an-quan.md mục 10.
+// Test luật và AI Ô ăn quan (libs/engines/oanquan/engine.ts), theo docs/luat-o-an-quan.md mục 10.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -17,7 +17,7 @@ import {
   resultOf,
   score,
   summarize,
-} from '../src/games/oanquan/engine.ts';
+} from '../libs/engines/oanquan/engine.ts';
 
 /** Dựng thế cờ: `dan` 12 ô, quan ở các ô trong `quan`, kho và lượt tùy chọn. */
 function pos(dan: number[], opts: Partial<Omit<Pos, 'dan'>> & { quanCells?: number[] } = {}): Pos {

@@ -72,7 +72,7 @@ Cách làm trong app:
 
 ## 8. AI
 
-- Dùng lại engine cờ tướng ([src/games/xiangqi/engine.ts](../src/games/xiangqi/engine.ts)), bật `Position.up`:
+- Dùng lại engine cờ tướng ([libs/engines/xiangqi/engine.ts](../libs/engines/xiangqi/engine.ts)), bật `Position.up`:
   - Quân úp = màu | `HIDDEN` (16) | loại quân ở vị trí xuất phát. Vì vậy bộ sinh nước và hàm kiểm tra chiếu dùng được nguyên cho quân úp.
   - Sĩ, Tượng đã lật thì đi khắp bàn và chiếu được Tướng.
   - Nước đi mang thêm loại quân lật ra (bit 14–16) và loại thật của quân úp bị ăn (bit 17–19).

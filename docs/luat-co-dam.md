@@ -72,7 +72,7 @@ Hai chế độ dùng chung một engine, chỉ khác tham số `size` và số 
 - Chạm quân để chọn, chấm ở ô đến (vòng tròn nếu là nước ăn). Nếu đang bắt buộc ăn thì **chỉ chọn được các quân ăn được nhiều nhất**, các quân khác mờ đi, dòng trạng thái ghi "Bắt buộc ăn" kèm số quân ăn được.
 - **Ăn chuỗi:** chạm lần lượt từng ô đáp. Mỗi lần chạm, quân nhảy tới ô đó, quân bị nhảy qua mờ đi (chưa nhấc ra). Khi chỉ còn một đường đi hợp lệ thì tự đi hết. Xong chuỗi thì nhấc hết quân bị ăn.
 - Đánh dấu nước vừa đi (cả đường nhảy). Gợi ý vẽ mũi tên theo từng chặng của đường ăn.
-- Logic chạm chọn đường ăn nằm ở `src/games/codam/selection.ts` (hàm thuần, có test).
+- Logic chạm chọn đường ăn nằm ở `libs/engines/codam/selection.ts` (hàm thuần, có test).
 - Đi lại: với máy lùi về lượt của bạn, hai người lùi 1 nước (cả chuỗi ăn là 1 nước).
 
 ## 6. AI

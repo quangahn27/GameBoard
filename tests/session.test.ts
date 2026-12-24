@@ -1,8 +1,8 @@
-// Test logic chung của phiên chơi (src/games/shared/session.ts).
+// Test logic chung của phiên chơi (libs/match/session.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { EMPTY_SCORE, addResult, canHintFor, undoCountFor, winnerOf } from '../src/games/shared/session.ts';
+import { EMPTY_SCORE, addResult, canHintFor, undoCountFor, winnerOf } from '../libs/match/session.ts';
 
 const parity = (i: number) => (i % 2 === 0 ? 'X' : 'O');
 

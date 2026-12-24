@@ -127,7 +127,7 @@ Perft là số thế cờ đạt được sau N nửa nước, tính từ thế 
 
 ## 10. AI
 
-- Luật và trạng thái ván dùng `chess.js` (`src/games/chess/rules.ts`). Riêng AI dùng bộ sinh nước riêng, bàn 0x88 (`src/games/chess/search.ts`), vì `chess.js` quá chậm cho tìm kiếm (khoảng 15 nghìn nút/giây so với vài triệu). Bộ sinh nước này được kiểm bằng perft trên 5 thế cờ chuẩn và đối chiếu từng nước với `chess.js` ở hơn 3 000 thế cờ ngẫu nhiên.
+- Luật và trạng thái ván dùng `chess.js` (`libs/engines/chess/rules.ts`). Riêng AI dùng bộ sinh nước riêng, bàn 0x88 (`libs/engines/chess/search.ts`), vì `chess.js` quá chậm cho tìm kiếm (khoảng 15 nghìn nút/giây so với vài triệu). Bộ sinh nước này được kiểm bằng perft trên 5 thế cờ chuẩn và đối chiếu từng nước với `chess.js` ở hơn 3 000 thế cờ ngẫu nhiên.
 - Giá trị quân: Tốt 100, Mã 300, Tượng 320, Xe 500, Hậu 900 (centipawn), cộng điểm theo vị trí đứng của quân. Vua có bảng điểm riêng cho tàn cuộc.
 - Tìm kiếm: alpha-beta, sâu dần theo thời gian, tìm tiếp các nước ăn quân ở cuối (quiescence), xếp nước theo ăn quân giá trị cao trước, nước "killer" và lịch sử. Bị chiếu thì xét sâu thêm 1 nước. Thế cờ lặp lại hoặc đủ 100 ply theo luật 50 nước tính là hòa.
 - Độ khó:

@@ -1,4 +1,4 @@
-// Test đồng hồ bấm giờ (src/games/shared/clock.ts), theo docs/dong-ho.md.
+// Test đồng hồ bấm giờ (libs/match/clock.ts), theo docs/dong-ho.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -14,7 +14,7 @@ import {
   stopClock,
   tcLabel,
   timeLeft,
-} from '../src/games/shared/clock.ts';
+} from '../libs/match/clock.ts';
 
 test('các mức có sẵn đúng như đặc tả', () => {
   assert.deepEqual(TIME_PRESETS.map(tcLabel), ['3+2', '5+0', '10+0', '10+5', '15+10', '30+0']);

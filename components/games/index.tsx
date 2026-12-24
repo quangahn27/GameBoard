@@ -1,0 +1,54 @@
+// Phần giao diện của từng game: biểu tượng (menu, màn hình thiết lập) và màn hình chơi.
+// Dữ liệu game (tên, luật, thiết lập mặc định) ở constants/games.ts.
+import type { ComponentType } from 'react';
+import Svg from 'react-native-svg';
+
+import { useTheme } from '@/hooks/useTheme';
+import type { GameId, PlayProps } from '@/types';
+
+import { CaroPlay } from './caro/CaroPlay';
+import { OMark, XMark } from './caro/pieces';
+import { PieceIcon } from './chess/ChessBoard';
+import { ChessPlay } from './chess/ChessPlay';
+import { CoDamIcon } from './codam/CoDamBoard';
+import { CoDamPlay } from './codam/CoDamPlay';
+import { CoGanhIcon } from './coganh/CoGanhBoard';
+import { CoGanhPlay } from './coganh/CoGanhPlay';
+import { CoLatIcon } from './colat/CoLatBoard';
+import { CoLatPlay } from './colat/CoLatPlay';
+import { CoUpIcon, CoUpPlay } from './coup/CoUpPlay';
+import { OAnQuanIcon } from './oanquan/OAnQuanBoard';
+import { OAnQuanPlay } from './oanquan/OAnQuanPlay';
+import { XiangqiPiece } from './xiangqi/XiangqiBoard';
+import { XiangqiPlay } from './xiangqi/XiangqiPlay';
+
+export interface GameUI {
+  Icon: ComponentType<{ size: number }>;
+  // Mỗi màn hình chơi nhận thiết lập đúng kiểu của game; danh mục chỉ biết kiểu chung GameSettings.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Play: ComponentType<PlayProps<any>>;
+}
+
+function CaroIcon({ size }: { size: number }) {
+  const t = useTheme();
+  const h = size / 2;
+  return (
+    <Svg width={size} height={size}>
+      <XMark x={0} y={0} size={h} color={t.x} />
+      <OMark x={h} y={0} size={h} color={t.o} />
+      <OMark x={0} y={h} size={h} color={t.o} />
+      <XMark x={h} y={h} size={h} color={t.x} />
+    </Svg>
+  );
+}
+
+export const GAME_UI: Record<GameId, GameUI> = {
+  caro: { Icon: CaroIcon, Play: CaroPlay },
+  chess: { Icon: ({ size }) => <PieceIcon code="wN" size={size} />, Play: ChessPlay },
+  xiangqi: { Icon: ({ size }) => <XiangqiPiece code="rK" size={size} />, Play: XiangqiPlay },
+  codam: { Icon: CoDamIcon, Play: CoDamPlay },
+  colat: { Icon: CoLatIcon, Play: CoLatPlay },
+  oanquan: { Icon: OAnQuanIcon, Play: OAnQuanPlay },
+  coganh: { Icon: CoGanhIcon, Play: CoGanhPlay },
+  coup: { Icon: CoUpIcon, Play: CoUpPlay },
+};

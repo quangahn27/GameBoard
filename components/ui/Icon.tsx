@@ -1,0 +1,98 @@
+// Bộ biểu tượng nét (24×24) vẽ bằng SVG, không cần thư viện font biểu tượng.
+import Svg, { Circle, Line, Path, Polygon, Rect } from 'react-native-svg';
+
+export type IconName =
+  | 'back'
+  | 'chevron'
+  | 'undo'
+  | 'hint'
+  | 'draw'
+  | 'flag'
+  | 'pause'
+  | 'play'
+  | 'replay'
+  | 'cpu'
+  | 'users'
+  | 'clock'
+  | 'book'
+  | 'trophy';
+
+export function Icon({ name, size = 22, color, strokeWidth = 2 }: { name: IconName; size?: number; color: string; strokeWidth?: number }) {
+  const p = { stroke: color, strokeWidth, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {name === 'back' && <Path d="M15 18l-6-6 6-6" {...p} />}
+      {name === 'chevron' && <Path d="M9 6l6 6-6 6" {...p} />}
+      {name === 'undo' && (
+        <>
+          <Path d="M9 14L4 9l5-5" {...p} />
+          <Path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" {...p} />
+        </>
+      )}
+      {name === 'hint' && (
+        <>
+          <Path d="M9 18h6M10 21.5h4" {...p} />
+          <Path d="M15 14.5c.2-1 .7-1.8 1.5-2.6A5.5 5.5 0 1 0 7.5 11.9c.8.8 1.3 1.6 1.5 2.6" {...p} />
+        </>
+      )}
+      {name === 'draw' && (
+        <>
+          <Circle cx={12} cy={12} r={9} {...p} />
+          <Line x1={8} y1={10} x2={16} y2={10} {...p} />
+          <Line x1={8} y1={14} x2={16} y2={14} {...p} />
+        </>
+      )}
+      {name === 'flag' && (
+        <>
+          <Path d="M5 21V4" {...p} />
+          <Path d="M5 4.5s1.5-1 4-1 4 2 6.5 2 3.5-.8 3.5-.8v9s-1 .8-3.5.8-4-2-6.5-2-4 1-4 1" {...p} />
+        </>
+      )}
+      {name === 'pause' && (
+        <>
+          <Rect x={6.5} y={5} width={3.5} height={14} rx={1} fill={color} />
+          <Rect x={14} y={5} width={3.5} height={14} rx={1} fill={color} />
+        </>
+      )}
+      {name === 'play' && <Polygon points="7,4.5 19.5,12 7,19.5" fill={color} />}
+      {name === 'replay' && (
+        <>
+          <Path d="M20.5 12a8.5 8.5 0 1 1-2.5-6" {...p} />
+          <Path d="M20.5 3.5V8H16" {...p} />
+        </>
+      )}
+      {name === 'cpu' && (
+        <>
+          <Rect x={5} y={5} width={14} height={14} rx={3} {...p} />
+          <Rect x={9} y={9} width={6} height={6} rx={1} {...p} />
+          <Path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" {...p} />
+        </>
+      )}
+      {name === 'users' && (
+        <>
+          <Circle cx={9} cy={8} r={3.5} {...p} />
+          <Path d="M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1" {...p} />
+          <Path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.2a5 5 0 0 1 3 4.8v1" {...p} />
+        </>
+      )}
+      {name === 'clock' && (
+        <>
+          <Circle cx={12} cy={12} r={9} {...p} />
+          <Path d="M12 7v5l3.5 2" {...p} />
+        </>
+      )}
+      {name === 'book' && (
+        <>
+          <Path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z" {...p} />
+          <Path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" {...p} />
+        </>
+      )}
+      {name === 'trophy' && (
+        <>
+          <Path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" {...p} />
+          <Path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" {...p} />
+        </>
+      )}
+    </Svg>
+  );
+}

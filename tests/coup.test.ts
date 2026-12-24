@@ -34,7 +34,7 @@ import {
   revealMove,
   sq,
   upStartPosition,
-} from '../src/games/xiangqi/engine.ts';
+} from '../libs/engines/xiangqi/engine.ts';
 
 function seeded(seed: number) {
   let s = seed >>> 0;

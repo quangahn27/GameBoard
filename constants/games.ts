@@ -1,0 +1,149 @@
+// Danh mục game (dữ liệu thuần): tên, nhóm, thiết lập mặc định, lựa chọn, luật tóm tắt.
+// Component của từng game (biểu tượng, màn hình chơi) ở components/games/index.tsx.
+// Thêm game: viết engine trong libs/engines/<id>/, component trong components/games/<id>/, rồi thêm
+// một mục ở đây và một mục ở components/games/index.tsx.
+import type { GameId, GameInfo, GameSettings } from '@/types';
+
+const base = (firstSide: string, extra?: Partial<GameSettings>): GameSettings => ({
+  opponent: 'ai',
+  difficulty: 'medium',
+  firstSide,
+  clock: null,
+  ...extra,
+});
+
+const damSize = (s: GameSettings) => (s.mode === '8x8' ? 8 : 10);
+
+export const GAMES: GameInfo[] = [
+  {
+    id: 'chess',
+    title: 'Cờ vua',
+    subtitle: 'Luật FIDE',
+    group: 'intl',
+    defaults: base('w'),
+    sides: [
+      { value: 'w', label: 'Trắng (đi trước)' },
+      { value: 'b', label: 'Đen' },
+    ],
+    rules: () =>
+      'Luật FIDE. Tự động xử hòa khi hết nước đi (pat), không đủ quân để chiếu hết, lặp lại thế cờ 3 lần, hoặc 50 nước không ăn quân và không đi Tốt. Hai bên đổi màu quân sau mỗi ván.',
+  },
+  {
+    id: 'xiangqi',
+    title: 'Cờ tướng',
+    subtitle: 'Tướng, Sĩ, Tượng, Xe, Pháo, Mã, Tốt',
+    group: 'intl',
+    defaults: base('r'),
+    sides: [
+      { value: 'r', label: 'Đỏ (đi trước)' },
+      { value: 'b', label: 'Đen' },
+    ],
+    rules: () =>
+      'Hết nước đi là thua, kể cả khi không bị chiếu. Chiếu mãi bị xử thua; các kiểu lặp nước khác xử hòa. Tự động hòa khi cả hai bên hết Xe, Mã, Pháo, Tốt, hoặc 50 nước mỗi bên không ăn quân. Hai bên đổi màu quân sau mỗi ván.',
+  },
+  {
+    id: 'caro',
+    title: 'Cờ caro',
+    subtitle: '15×15 hoặc X O 3×3',
+    group: 'intl',
+    defaults: base('X', { mode: '15x15' }),
+    sides: [
+      { value: 'X', label: 'X (đi trước)' },
+      { value: 'O', label: 'O (đi sau)' },
+    ],
+    modes: {
+      label: 'Bàn cờ',
+      options: [
+        { value: '15x15', label: '15×15 · 5 quân' },
+        { value: '3x3', label: 'X O 3×3' },
+      ],
+    },
+    rules: (s) =>
+      s.mode === '3x3'
+        ? '3 quân liên tiếp (ngang, dọc, chéo) là thắng. Kín bàn thì hòa. X đi trước, hai bên đổi quân sau mỗi ván.'
+        : '5 quân liên tiếp trở lên là thắng. Dãy bị quân đối phương chặn cả hai đầu thì không tính. Mép bàn không tính là bị chặn. X đi trước, hai bên đổi quân sau mỗi ván.',
+  },
+  {
+    id: 'codam',
+    title: 'Cờ đam',
+    subtitle: 'Quốc tế 10×10 hoặc 8×8',
+    group: 'intl',
+    defaults: base('white', { mode: '10x10' }),
+    sides: [
+      { value: 'white', label: 'Trắng (đi trước)' },
+      { value: 'black', label: 'Đen (đi sau)' },
+    ],
+    modes: {
+      label: 'Bàn cờ',
+      options: [
+        { value: '10x10', label: '10×10 · quốc tế' },
+        { value: '8x8', label: '8×8' },
+      ],
+    },
+    rules: (s) => {
+      const n = damSize(s);
+      return `Bàn ${n}×${n}, mỗi bên ${n === 10 ? 20 : 12} quân trên các ô tối. Quân thường đi chéo 1 ô về phía trước; ăn bằng cách nhảy qua quân đối phương kề bên, được ăn cả về phía sau, ăn liên tiếp trong cùng một nước. Có thể ăn thì bắt buộc ăn, và phải chọn cách ăn được nhiều quân nhất. Quân dừng ở hàng cuối thì phong Vua: Vua đi chéo xa nhiều ô. Hết quân hoặc hết nước đi là thua. Trắng đi trước; hai bên đổi màu sau mỗi ván.`;
+    },
+  },
+  {
+    id: 'colat',
+    title: 'Cờ lật',
+    subtitle: 'Kẹp và lật quân, bàn 8×8',
+    group: 'intl',
+    defaults: base('black'),
+    sides: [
+      { value: 'black', label: 'Đen (đi trước)' },
+      { value: 'white', label: 'Trắng (đi sau)' },
+    ],
+    rules: () =>
+      'Mỗi lượt đặt 1 quân vào ô trống sao cho kẹp được ít nhất một dãy quân đối phương (ngang, dọc hoặc chéo) giữa quân vừa đặt và một quân của mình. Mọi quân bị kẹp ở mọi hướng đều bị lật sang màu mình. Không có ô nào đặt được thì bỏ lượt. Khi cả hai bên đều hết nước, bên nhiều quân hơn thắng. Đen đi trước; hai bên đổi màu sau mỗi ván.',
+  },
+  {
+    id: 'oanquan',
+    title: 'Ô ăn quan',
+    subtitle: 'Rải quân, ăn quan',
+    group: 'folk',
+    defaults: base('r'),
+    sides: [
+      { value: 'r', label: 'Đỏ (đi trước)' },
+      { value: 'b', label: 'Xanh (đi sau)' },
+    ],
+    rules: () =>
+      'Mỗi bên 5 ô dân (5 dân mỗi ô), hai đầu là 2 ô quan. Chọn một ô của mình và hướng rải, rải mỗi ô 1 viên. Ô kế tiếp còn dân thì bốc rải tiếp; gặp một ô trống thì ăn ô sau nó, ăn dây được. Hết dân thì lấy 5 dân trong kho rải lại (thiếu thì vay). Hết hai ô quan thì thu quân tính điểm: quan 10, dân 1. Hai bên đổi lượt đi trước sau mỗi ván.',
+  },
+  {
+    id: 'coganh',
+    title: 'Cờ gánh',
+    subtitle: 'Gánh và vây quân',
+    group: 'folk',
+    defaults: base('a'),
+    sides: [
+      { value: 'a', label: 'Đỏ (đi trước)' },
+      { value: 'b', label: 'Xanh (đi sau)' },
+    ],
+    rules: () =>
+      'Mỗi lượt đi 1 quân 1 bước theo đường kẻ tới điểm trống kề bên. Đi vào giữa hai quân đối phương trên cùng một đường thẳng thì gánh: hai quân đó đổi sang màu mình. Làm đối phương hết nước đi (vây) thì toàn bộ quân đối phương đổi màu. Bên nào hết quân thì thua. Lặp thế cờ 3 lần hoặc 60 nước liền không có quân đổi màu thì hòa. Hai bên đổi lượt đi trước sau mỗi ván.',
+  },
+  {
+    id: 'coup',
+    title: 'Cờ úp',
+    subtitle: 'Cờ tướng úp quân, lật khi đi',
+    group: 'folk',
+    defaults: base('r'),
+    sides: [
+      { value: 'r', label: 'Đỏ (đi trước)' },
+      { value: 'b', label: 'Đen' },
+    ],
+    rules: () =>
+      'Hai Tướng đặt ngửa, 15 quân còn lại của mỗi bên được xáo trộn rồi úp ở các vị trí xuất phát. Quân úp đi theo quân cờ tướng ở vị trí đó, đi xong thì lật ngửa và từ nước sau đi theo quân thật. Sĩ, Tượng đã lật đi khắp bàn. Còn lại giống cờ tướng: hết nước đi là thua, chiếu mãi bị xử thua. Đi lại rồi đi lại nước cũ thì vẫn lật ra quân cũ.',
+  },
+];
+
+export const GROUPS: Array<{ id: GameInfo['group']; title: string; subtitle: string }> = [
+  { id: 'intl', title: 'Cờ quốc tế', subtitle: 'Cờ vua, cờ tướng và các loại cờ phổ biến' },
+  { id: 'folk', title: 'Trò chơi dân gian', subtitle: 'Trò chơi truyền thống Việt Nam' },
+];
+
+export function gameInfo(id: string): GameInfo | undefined {
+  return GAMES.find((g) => g.id === (id as GameId));
+}

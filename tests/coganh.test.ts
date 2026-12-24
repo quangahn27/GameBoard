@@ -1,4 +1,4 @@
-// Test luật và AI cờ gánh (src/games/coganh/engine.ts), theo docs/luat-co-ganh.md mục 9.
+// Test luật và AI cờ gánh (libs/engines/coganh/engine.ts), theo docs/luat-co-ganh.md mục 9.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -17,7 +17,7 @@ import {
   isLegal,
   pt,
   resultOf,
-} from '../src/games/coganh/engine.ts';
+} from '../libs/engines/coganh/engine.ts';
 
 /** Dựng thế cờ từ 5 hàng, hàng đầu là y = 4 (phía B): 'a', 'b' hoặc '.'. */
 function board(rows: string[], side: number = A): Position {

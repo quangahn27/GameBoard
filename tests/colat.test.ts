@@ -1,4 +1,4 @@
-// Test luật và AI cờ lật (src/games/colat/engine.ts), theo docs/luat-co-lat.md mục 6.
+// Test luật và AI cờ lật (libs/engines/colat/engine.ts), theo docs/luat-co-lat.md mục 6.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -16,7 +16,7 @@ import {
   resultOf,
   sq,
   squareName,
-} from '../src/games/colat/engine.ts';
+} from '../libs/engines/colat/engine.ts';
 
 /** Dựng thế cờ từ 8 hàng (hàng "1" ở trên cùng): 'x' đen, 'o' trắng, '.' trống. */
 function board(rows: string[], side = BLACK): Position {

@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 
-import { boardResult, START_FEN } from '../src/games/chess/rules.ts';
-import { Position, analyse, chooseChessMove, evaluate, perft, positionFromFen } from '../src/games/chess/search.ts';
+import { boardResult, START_FEN } from '../libs/engines/chess/rules.ts';
+import { Position, analyse, chooseChessMove, evaluate, perft, positionFromFen } from '../libs/engines/chess/search.ts';
 
 function seeded(seed: number) {
   let s = seed >>> 0;

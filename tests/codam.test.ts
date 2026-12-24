@@ -1,4 +1,4 @@
-// Test luật và AI cờ đam (src/games/codam/engine.ts), theo docs/luat-co-dam.md mục 7.
+// Test luật và AI cờ đam (libs/engines/codam/engine.ts), theo docs/luat-co-dam.md mục 7.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -22,8 +22,8 @@ import {
   resultOf,
   squareNumber,
   squareOf,
-} from '../src/games/codam/engine.ts';
-import { currentSquare, jumpedSoFar, nextTargets, tapSquare } from '../src/games/codam/selection.ts';
+} from '../libs/engines/codam/engine.ts';
+import { currentSquare, jumpedSoFar, nextTargets, tapSquare } from '../libs/engines/codam/selection.ts';
 
 const N = 10;
 const at = (x: number, y: number, n = N) => y * n + x;

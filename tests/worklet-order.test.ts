@@ -1,4 +1,4 @@
-// Các file có chỉ thị 'worklet' ở đầu file (engine/AI chạy ở luồng AI, xem src/games/shared/aiWorker.ts)
+// Các file có chỉ thị 'worklet' ở đầu file (engine/AI chạy ở luồng AI, xem libs/aiWorker.ts)
 // bị plugin react-native-worklets biến mỗi hàm/class cấp module thành worklet. Worklet chụp các biến nó
 // dùng ngay lúc được tạo, theo thứ tự trong file, nên hàm khai báo bằng `function` không còn "hoisting":
 // dùng một hàm/hằng cấp module khai báo PHÍA DƯỚI sẽ thành `undefined` (lỗi "undefined is not a function"
@@ -59,21 +59,21 @@ function usedNames(node: ts.Node): Set<string> {
   return out;
 }
 
-const files = listFiles(join(ROOT, 'src'))
+const files = listFiles(join(ROOT, 'libs'))
   .map((p) => ts.createSourceFile(p, readFileSync(p, 'utf8'), ts.ScriptTarget.Latest, true))
   .filter(isWorkletFile);
 
 test('có các file engine/AI được đánh dấu worklet', () => {
   const names = files.map((f) => relative(ROOT, f.fileName)).sort();
   assert.deepEqual(names, [
-    'src/games/caro/ai.ts',
-    'src/games/caro/engine.ts',
-    'src/games/chess/search.ts',
-    'src/games/codam/engine.ts',
-    'src/games/coganh/engine.ts',
-    'src/games/colat/engine.ts',
-    'src/games/oanquan/engine.ts',
-    'src/games/xiangqi/engine.ts',
+    'libs/engines/caro/ai.ts',
+    'libs/engines/caro/engine.ts',
+    'libs/engines/chess/search.ts',
+    'libs/engines/codam/engine.ts',
+    'libs/engines/coganh/engine.ts',
+    'libs/engines/colat/engine.ts',
+    'libs/engines/oanquan/engine.ts',
+    'libs/engines/xiangqi/engine.ts',
   ]);
 });
 
