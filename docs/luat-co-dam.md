@@ -1,6 +1,14 @@
 # Luật cờ đam: đặc tả cho GameBoard
 
-Cờ đam có nhiều biến thể theo từng nước. App dùng **luật quốc tế** (theo Liên đoàn Cờ đam Quốc tế FMJD) trên **bàn 10×10**, là biến thể thi đấu chính thức ở Việt Nam. Bàn 8×8 ghi ở mục 8 ("Cần chốt").
+Cờ đam có nhiều biến thể theo từng nước. App dùng **luật quốc tế** (theo Liên đoàn Cờ đam Quốc tế FMJD) với **hai chế độ chọn ở màn hình thiết lập** (đã chốt), giống caro 15×15 / 3×3:
+
+| | Quốc tế 10×10 | 8×8 |
+| --- | --- | --- |
+| Bàn | 10×10, 50 ô tối | 8×8, 32 ô tối |
+| Quân mỗi bên | 20 (4 hàng) | 12 (3 hàng) |
+| Luật đi, ăn, phong | Như nhau (mục 3) | Như nhau (mục 3) |
+
+Hai chế độ dùng chung một engine, chỉ khác tham số `size` và số hàng quân. Phần dưới viết cho 10×10; với 8×8 thì thay kích thước tương ứng.
 
 ## 1. Bàn cờ
 
@@ -10,7 +18,7 @@ Cờ đam có nhiều biến thể theo từng nước. App dùng **luật quố
 
 ## 2. Thế ban đầu
 
-- Mỗi bên 20 quân, đặt trên các ô tối của **4 hàng gần mình nhất**. 2 hàng giữa để trống.
+- Mỗi bên 20 quân, đặt trên các ô tối của **4 hàng gần mình nhất** (8×8: 12 quân trên 3 hàng). 2 hàng giữa để trống.
 - **Trắng đi trước.** Ván đầu người chơi chọn màu, các ván sau đổi màu.
 
 ## 3. Cách đi
@@ -78,9 +86,9 @@ Cờ đam có nhiều biến thể theo từng nước. App dùng **luật quố
 - Hết nước đi là thua. Các luật hòa ở mục 4.
 - Perft từ thế đầu 10×10: độ sâu 1..5 = **9, 81, 658, 4 265, 27 117** (số liệu đã công bố cho luật quốc tế, sẽ kiểm lại khi code).
 
-## 8. Cần chốt
+## 8. Các điểm đã chốt
 
-| Điểm | Mặc định | Cách khác |
+| Điểm | Đã chốt | Cách khác (không dùng) |
 | --- | --- | --- |
-| **Kích thước bàn** | **10×10, 20 quân mỗi bên** (quốc tế) | **8×8, 12 quân mỗi bên, cùng luật** (kiểu Brazil). Ô to hơn, dễ bấm trên điện thoại, ván ngắn hơn. Có thể cho chọn cả hai giống caro 15×15 / 3×3. |
+| **Kích thước bàn** | **Cho chọn cả hai**: 10×10 (20 quân) và 8×8 (12 quân), cùng luật | Chỉ một loại bàn |
 | Hết giờ | Thua, không ngoại lệ | Xử hòa khi đối phương không còn khả năng thắng |

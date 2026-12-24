@@ -94,3 +94,13 @@ export function aiThinkTime(remainingMs: number, incrementSec: number, limitMs: 
   const budget = Math.max(0, remainingMs) / 30 + 0.8 * incrementSec * 1000;
   return Math.max(1, Math.min(budget, limitMs));
 }
+
+/**
+ * Thời gian tính một gợi ý (docs/goi-y.md mục 3). Thời gian này trừ vào đồng hồ của bên xin gợi ý,
+ * nên lấy min(giới hạn của mức Khó, thời gian còn lại / 20), tối thiểu 0,1 giây.
+ * `remainingMs` null: không bấm giờ (hoặc đồng hồ chưa chạy), dùng nguyên giới hạn.
+ */
+export function hintThinkTime(remainingMs: number | null, limitMs: number): number {
+  if (remainingMs === null) return limitMs;
+  return Math.max(100, Math.min(limitMs, Math.max(0, remainingMs) / 20));
+}

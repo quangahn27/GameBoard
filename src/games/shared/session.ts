@@ -82,3 +82,17 @@ export function undoCountFor<Side extends string>(opts: {
 
 /** Máy đồng ý hòa khi thế cờ gần cân bằng hoặc máy đang bất lợi. `aiScore`: điểm theo góc nhìn máy. */
 export const AI_ACCEPTS_DRAW_BELOW = 50;
+
+/**
+ * Có bấm "Gợi ý" được không (docs/goi-y.md mục 2): ván đang diễn ra, không tạm dừng, không phải lượt
+ * máy (máy không đang nghĩ) và chưa có gợi ý nào đang tính. Chơi 2 người thì gợi ý cho bên tới lượt.
+ */
+export function canHintFor(opts: {
+  available: boolean;
+  hasResult: boolean;
+  paused: boolean;
+  thinking: boolean;
+  hinting: boolean;
+}): boolean {
+  return opts.available && !opts.hasResult && !opts.paused && !opts.thinking && !opts.hinting;
+}

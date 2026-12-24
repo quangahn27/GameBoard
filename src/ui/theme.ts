@@ -24,6 +24,9 @@ export interface Theme {
   sqLastMove: string;
   sqCheck: string;
   moveHint: string;
+  /** Nước gợi ý (docs/goi-y.md): ô tô sáng và mũi tên. */
+  sqHint: string;
+  hintArrow: string;
   xqBoard: string;
   xqLine: string;
   /** Gỗ cho banner và ô biểu tượng: màu chính, màu sáng (đầu dải chuyển màu), màu vân. */
@@ -60,6 +63,8 @@ const light: Theme = {
   sqLastMove: 'rgba(230, 200, 60, 0.45)',
   sqCheck: 'rgba(215, 38, 61, 0.65)',
   moveHint: 'rgba(31, 27, 22, 0.28)',
+  sqHint: 'rgba(52, 120, 220, 0.42)',
+  hintArrow: 'rgba(30, 90, 200, 0.8)',
   xqBoard: '#E9C98F',
   xqLine: '#6B4421',
   wood: '#9A6434',
@@ -91,6 +96,8 @@ const dark: Theme = {
   sqLastMove: 'rgba(230, 200, 60, 0.4)',
   sqCheck: 'rgba(255, 90, 100, 0.7)',
   moveHint: 'rgba(15, 12, 8, 0.35)',
+  sqHint: 'rgba(110, 165, 255, 0.5)',
+  hintArrow: 'rgba(80, 140, 255, 0.85)',
   xqBoard: '#B8935C',
   xqLine: '#3E2710',
   wood: '#5E3D22',

@@ -120,6 +120,14 @@ export function PlayLayout<Side extends string>({
           <Button label="Ván tiếp" variant="primary" onPress={m.nextGame} style={styles.flex} />
         ) : (
           <>
+            {m.showHint ? (
+              <Button
+                label={m.hinting ? 'Gợi ý…' : 'Gợi ý'}
+                onPress={m.requestHint}
+                disabled={!m.canHint}
+                style={styles.flex}
+              />
+            ) : null}
             {m.showDraw ? (
               <Button label="Hòa" onPress={m.offerDraw} disabled={!m.canOfferDraw} style={styles.flex} />
             ) : null}
@@ -185,5 +193,6 @@ const styles = StyleSheet.create({
   coverBtn: { marginTop: 12, alignSelf: 'stretch' },
   boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   controls: { flexDirection: 'row', gap: 10, paddingHorizontal: 16 },
-  flex: { flex: 1 },
+  // Hàng nút có thể có 4 nút: thu lề trong để chữ không xuống dòng trên máy hẹp.
+  flex: { flex: 1, paddingHorizontal: 4 },
 });

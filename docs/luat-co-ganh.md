@@ -1,6 +1,6 @@
 # Luật cờ gánh: đặc tả cho GameBoard
 
-Cờ gánh là trò chơi dân gian Việt Nam, không có quân nào bị loại khỏi bàn: quân bị "gánh" hoặc bị "vây" thì đổi màu, thành quân của bên kia. Luật dưới đây là bộ luật phổ biến nhất. Điểm có nhiều cách chơi ghi ở mục 7.
+Cờ gánh là trò chơi dân gian Việt Nam, không có quân nào bị loại khỏi bàn: quân bị "gánh" hoặc bị "vây" thì đổi màu, thành quân của bên kia. Luật dưới đây là bộ luật phổ biến nhất. Các điểm có nhiều cách chơi ghi ở mục 7.
 
 ## 1. Bàn cờ
 
@@ -72,9 +72,9 @@ Sau mỗi nước đi, xét theo thứ tự:
 - Hiện số quân của mỗi bên cạnh tên.
 - Đi lại: với máy lùi về lượt của bạn, hai người lùi 1 nước (khôi phục cả các quân đã đổi màu).
 
-## 7. Cần chốt
+## 7. Các điểm đã chốt
 
-| Điểm | Mặc định | Cách khác |
+| Điểm | Đã chốt | Cách khác (không dùng) |
 | --- | --- | --- |
 | **Luật "mở" (bẫy)** | **Không áp dụng** | Nếu nước vừa đi để trống một điểm mà đối phương đi vào đó gánh được, thì đối phương **bắt buộc** phải đi vào điểm đó (nếu có nhiều chỗ thì chọn một). Nhiều nơi chơi luật này, nó tạo ra các thế bẫy. |
 | Vây | Chỉ khi đối phương **không còn nước nào** | Vây theo **từng nhóm**: nhóm quân đối phương liền nhau không còn nước đi thì đổi màu cả nhóm, ván vẫn tiếp tục |

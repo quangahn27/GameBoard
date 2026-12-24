@@ -13,10 +13,19 @@ interface Props {
   disabled: boolean;
   /** Ô đang chọn, chờ chạm lần nữa để đặt quân: vẽ quân mờ của bên tới lượt. */
   pending?: number | null;
+  /** Ô gợi ý (docs/goi-y.md): tô màu gợi ý và vẽ quân mờ. */
+  hint?: number | null;
   onPressCell: (index: number) => void;
 }
 
-export const CaroBoard = memo(function CaroBoard({ state, width, disabled, pending = null, onPressCell }: Props) {
+export const CaroBoard = memo(function CaroBoard({
+  state,
+  width,
+  disabled,
+  pending = null,
+  hint = null,
+  onPressCell,
+}: Props) {
   const t = useTheme();
   const n = state.config.size;
   const cell = Math.floor(width / n);
@@ -39,6 +48,24 @@ export const CaroBoard = memo(function CaroBoard({ state, width, disabled, pendi
     x: (i % n) * cell + cell / 2,
     y: Math.floor(i / n) * cell + cell / 2,
   });
+
+  /** Ô tô màu kèm quân mờ của bên tới lượt (ô đang chọn, ô gợi ý). */
+  const ghost = (i: number, fill: string) => {
+    const x = (i % n) * cell;
+    const y = Math.floor(i / n) * cell;
+    return (
+      <G>
+        <Rect x={x} y={y} width={cell} height={cell} fill={fill} />
+        <G opacity={0.5}>
+          {state.turn === 'X' ? (
+            <XMark x={x} y={y} size={cell} color={t.x} />
+          ) : (
+            <OMark x={x} y={y} size={cell} color={t.o} />
+          )}
+        </G>
+      </G>
+    );
+  };
 
   const lines = [];
   for (let k = 1; k < n; k++) {
@@ -91,24 +118,8 @@ export const CaroBoard = memo(function CaroBoard({ state, width, disabled, pendi
             <OMark key={i} x={x} y={y} size={cell} color={t.o} />
           );
         })}
-        {pending !== null ? (
-          <G>
-            <Rect
-              x={(pending % n) * cell}
-              y={Math.floor(pending / n) * cell}
-              width={cell}
-              height={cell}
-              fill={t.sqSelected}
-            />
-            <G opacity={0.5}>
-              {state.turn === 'X' ? (
-                <XMark x={(pending % n) * cell} y={Math.floor(pending / n) * cell} size={cell} color={t.x} />
-              ) : (
-                <OMark x={(pending % n) * cell} y={Math.floor(pending / n) * cell} size={cell} color={t.o} />
-              )}
-            </G>
-          </G>
-        ) : null}
+        {hint !== null && hint !== pending ? ghost(hint, t.sqHint) : null}
+        {pending !== null ? ghost(pending, t.sqSelected) : null}
         {winLine.length ? (
           <Line
             x1={center(winLine[0]).x}

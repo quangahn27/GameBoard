@@ -1,10 +1,11 @@
 // Phần chung của màn hình chơi mọi game: điểm, đổi quân sau mỗi ván, lượt máy, đi lại,
-// xin thua, đề nghị hòa, hỏi trước khi thoát ván, đồng hồ bấm giờ (docs/dong-ho.md).
+// xin thua, đề nghị hòa, hỏi trước khi thoát ván, đồng hồ bấm giờ (docs/dong-ho.md), gợi ý nước
+// (docs/goi-y.md).
 // Mỗi game chỉ mô tả ván của mình qua MatchConfig.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
 
-import { type ClockState, addTime, aiThinkTime, newClock, startClock, stopClock, timeLeft } from './clock';
+import { type ClockState, addTime, aiThinkTime, hintThinkTime, newClock, startClock, stopClock, timeLeft } from './clock';
 import { useBackHandler } from '../../ui/components';
 import {
   AI_ACCEPTS_DRAW_BELOW,
@@ -13,10 +14,12 @@ import {
   type MatchSettings,
   type Score,
   addResult,
+  canHintFor,
   undoCountFor,
 } from './session';
 
-export interface MatchConfig<Side extends string, R extends { kind: string }> {
+/** `H`: kiểu nước gợi ý của game (ví dụ ô đi / ô đến). */
+export interface MatchConfig<Side extends string, R extends { kind: string }, H = unknown> {
   settings: MatchSettings<Side>;
   /** Bên đi trước. Chơi 2 người thì Người 1 cầm bên này ở ván đầu. */
   firstMover: Side;
@@ -61,11 +64,19 @@ export interface MatchConfig<Side extends string, R extends { kind: string }> {
   /** Số nước tối thiểu trước khi được đề nghị hòa (cờ vua: mỗi bên ít nhất 1 nước). */
   minMovesForDraw: number;
 
+  /**
+   * Tính nước gợi ý cho bên tới lượt bằng AI mức Khó, trong `timeMs` (docs/goi-y.md). Không có thì
+   * game không có nút "Gợi ý".
+   */
+  aiHint?: (timeMs: number) => Promise<H | null>;
+  /** Thời gian tính gợi ý tối đa (ms): thời gian nghĩ của máy ở mức Khó. */
+  hintTimeLimitMs?: number;
+
   /** Rời màn hình chơi. */
   onBack: () => void;
 }
 
-export interface Match<Side extends string, R extends { kind: string }> {
+export interface Match<Side extends string, R extends { kind: string }, H = unknown> {
   vsAI: boolean;
   nameA: string;
   nameB: string;
@@ -101,11 +112,20 @@ export interface Match<Side extends string, R extends { kind: string }> {
   canPause: boolean;
   pause: () => void;
   resume: () => void;
+
+  /** Game có gợi ý không (hiện nút "Gợi ý"). */
+  showHint: boolean;
+  canHint: boolean;
+  /** Đang tính gợi ý. */
+  hinting: boolean;
+  /** Nước gợi ý cho thế cờ hiện tại, null nếu chưa có / đã có nước đi khác. */
+  hint: H | null;
+  requestHint: () => void;
 }
 
-export function useMatch<Side extends string, R extends { kind: string }>(
-  cfg: MatchConfig<Side, R>,
-): Match<Side, R> {
+export function useMatch<Side extends string, R extends { kind: string }, H = unknown>(
+  cfg: MatchConfig<Side, R, H>,
+): Match<Side, R, H> {
   const { settings, other, sideName, turn, moveCount, onBack } = cfg;
   const vsAI = settings.opponent === 'ai';
   const nameA = vsAI ? 'Bạn' : 'Người 1';
@@ -292,6 +312,49 @@ export function useMatch<Side extends string, R extends { kind: string }>(
     ]);
   };
 
+  // ── Gợi ý (docs/goi-y.md) ──
+  // Gợi ý gắn với đúng thế cờ lúc bấm (`key`): có nước đi, đi lại, ván mới, tạm dừng hay kết thúc
+  // ván thì gợi ý đang tính bị bỏ và gợi ý đang hiện bị xóa. Đồng hồ không dừng khi đang tính, nên
+  // thời gian tính gợi ý trừ vào giờ của bên xin gợi ý.
+  const hintKey = `${gameNo}:${moveCount}`;
+  const hintKeyRef = useRef(hintKey);
+  hintKeyRef.current = hintKey;
+  /** Tăng khi tạm dừng / kết thúc ván, để bỏ kết quả gợi ý đang tính. */
+  const hintEpoch = useRef(0);
+  const [hintState, setHintState] = useState<{ key: string; move: H } | null>(null);
+  const [hintingKey, setHintingKey] = useState<string | null>(null);
+  useEffect(() => {
+    hintEpoch.current++;
+    setHintState(null);
+    setHintingKey(null);
+  }, [hintKey, paused, hasResult]);
+
+  const hinting = hintingKey === hintKey && !paused && !result;
+  const hint = hintState && hintState.key === hintKey && !paused && !result ? hintState.move : null;
+  const showHint = cfg.aiHint !== undefined;
+  const canHint = canHintFor({ available: showHint, hasResult: result !== null, paused, thinking, hinting });
+  const requestHint = () => {
+    const aiHint = cfg.aiHint;
+    if (!aiHint || !canHint) return;
+    const key = hintKey;
+    const epoch = hintEpoch.current;
+    const c = clockRef.current;
+    const remaining = c && c.running === turn ? timeLeft(c, turn, performance.now()) : null;
+    const timeMs = hintThinkTime(remaining, cfg.hintTimeLimitMs ?? 1500);
+    setHintState(null);
+    setHintingKey(key);
+    aiHint(timeMs)
+      .then((mv) => {
+        if (hintKeyRef.current !== key || hintEpoch.current !== epoch) return;
+        setHintingKey(null);
+        if (mv !== null) setHintState({ key, move: mv });
+      })
+      .catch((e: Error) => {
+        console.warn('[AI] Lỗi khi tính gợi ý:', e?.message, e?.stack);
+        if (hintKeyRef.current === key) setHintingKey(null);
+      });
+  };
+
   const leave = useCallback(() => {
     if (!inProgress) {
       onBack();
@@ -331,5 +394,10 @@ export function useMatch<Side extends string, R extends { kind: string }>(
     canPause,
     pause,
     resume,
+    showHint,
+    canHint,
+    hinting,
+    hint,
+    requestHint,
   };
 }

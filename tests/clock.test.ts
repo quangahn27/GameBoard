@@ -8,6 +8,7 @@ import {
   aiThinkTime,
   clampTc,
   formatClock,
+  hintThinkTime,
   newClock,
   startClock,
   stopClock,
@@ -71,4 +72,15 @@ test('thời gian máy nghĩ: min(còn lại / 30 + 0,8 × cộng thêm, giới 
   assert.equal(aiThinkTime(15_000, 0, 1500), 500);
   assert.equal(aiThinkTime(15_000, 1, 1500), 1300);
   assert.ok(aiThinkTime(0, 0, 1500) > 0, 'luôn có chút thời gian để chọn nước');
+});
+
+test('gợi ý: không bấm giờ thì dùng nguyên giới hạn mức Khó', () => {
+  assert.equal(hintThinkTime(null, 1500), 1500);
+});
+
+test('gợi ý: lấy min(giới hạn, còn lại / 20), tối thiểu 0,1 giây', () => {
+  assert.equal(hintThinkTime(600_000, 1500), 1500); // 10 phút: 30 giây > giới hạn
+  assert.equal(hintThinkTime(20_000, 1500), 1000); // 20 giây còn lại → 1 giây
+  assert.equal(hintThinkTime(1_000, 1500), 100); // gần hết giờ: tối thiểu 0,1 giây
+  assert.equal(hintThinkTime(-50, 1500), 100);
 });

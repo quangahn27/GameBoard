@@ -5,6 +5,7 @@ import { SvgXml } from 'react-native-svg';
 
 import { type Side, fileOf, rankOf } from './engine';
 import { XIANGQI_SVGS } from './pieceSvgs';
+import { HintArrow } from '../shared/HintArrow';
 import { useTheme } from '../../ui/theme';
 
 /** Mã hình quân: r/b + loại. */
@@ -27,12 +28,14 @@ interface Props {
   targets: Map<number, boolean>;
   lastMove: { from: number; to: number } | null;
   checkSquare: number | null;
+  /** Nước gợi ý (docs/goi-y.md). */
+  hintMove?: { from: number; to: number } | null;
   disabled: boolean;
   onSquare: (index: number) => void;
 }
 
 export const XiangqiBoard = memo(function XiangqiBoard(props: Props) {
-  const { cells, orientation, width, selected, targets, lastMove, checkSquare, disabled, onSquare } = props;
+  const { cells, orientation, width, selected, targets, lastMove, checkSquare, hintMove = null, disabled, onSquare } = props;
   const t = useTheme();
   const cell = Math.floor(width / 9);
   const w = cell * 9;
@@ -99,6 +102,15 @@ export const XiangqiBoard = memo(function XiangqiBoard(props: Props) {
       marks.push(<Circle key={k} cx={cx} cy={cy} r={cell * 0.48} fill={t.sqLastMove} />);
     }
   }
+  if (hintMove) {
+    for (const [k, i] of [
+      ['hf', hintMove.from],
+      ['ht', hintMove.to],
+    ] as const) {
+      const { cx, cy } = center(i);
+      marks.push(<Circle key={k} cx={cx} cy={cy} r={cell * 0.48} fill={t.sqHint} />);
+    }
+  }
   if (selected !== null) {
     const { cx, cy } = center(selected);
     marks.push(<Circle key="sel" cx={cx} cy={cy} r={cell * 0.5} fill={t.sqSelected} />);
@@ -160,6 +172,16 @@ export const XiangqiBoard = memo(function XiangqiBoard(props: Props) {
       {pieces}
       <Svg width={w} height={h} style={{ position: 'absolute' }} pointerEvents="none">
         {hints}
+        {hintMove ? (
+          <HintArrow
+            x1={center(hintMove.from).cx}
+            y1={center(hintMove.from).cy}
+            x2={center(hintMove.to).cx}
+            y2={center(hintMove.to).cy}
+            cell={cell}
+            color={t.hintArrow}
+          />
+        ) : null}
       </Svg>
       <Pressable
         onPress={handlePress}

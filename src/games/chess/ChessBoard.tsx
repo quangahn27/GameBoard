@@ -6,6 +6,7 @@ import type { Square } from 'chess.js';
 
 import { PIECE_SVGS } from './pieceSvgs';
 import type { Color } from './rules';
+import { HintArrow } from '../shared/HintArrow';
 import { useTheme } from '../../ui/theme';
 
 export interface BoardPiece {
@@ -24,6 +25,8 @@ interface Props {
   targets: Map<Square, boolean>;
   lastMove: { from: Square; to: Square } | null;
   checkSquare: Square | null;
+  /** Nước gợi ý (docs/goi-y.md). */
+  hintMove?: { from: Square; to: Square } | null;
   disabled: boolean;
   onSquare: (sq: Square) => void;
 }
@@ -35,7 +38,7 @@ export const PieceIcon = memo(function PieceIcon({ code, size }: { code: string;
 });
 
 export const ChessBoard = memo(function ChessBoard(props: Props) {
-  const { board, orientation, width, selected, targets, lastMove, checkSquare, disabled, onSquare } = props;
+  const { board, orientation, width, selected, targets, lastMove, checkSquare, hintMove = null, disabled, onSquare } = props;
   const t = useTheme();
   const cell = Math.floor(width / 8);
   const side = cell * 8;
@@ -66,6 +69,10 @@ export const ChessBoard = memo(function ChessBoard(props: Props) {
   if (lastMove) {
     overlay(lastMove.from, t.sqLastMove, 'lf');
     overlay(lastMove.to, t.sqLastMove, 'lt');
+  }
+  if (hintMove) {
+    overlay(hintMove.from, t.sqHint, 'hf');
+    overlay(hintMove.to, t.sqHint, 'ht');
   }
   if (selected) overlay(selected, t.sqSelected, 'sel');
   if (checkSquare) overlay(checkSquare, t.sqCheck, 'chk');
@@ -164,6 +171,16 @@ export const ChessBoard = memo(function ChessBoard(props: Props) {
       {pieces}
       <Svg width={side} height={side} style={{ position: 'absolute' }} pointerEvents="none">
         {hints}
+        {hintMove ? (
+          <HintArrow
+            x1={(pos(hintMove.from).col + 0.5) * cell}
+            y1={(pos(hintMove.from).row + 0.5) * cell}
+            x2={(pos(hintMove.to).col + 0.5) * cell}
+            y2={(pos(hintMove.to).row + 0.5) * cell}
+            cell={cell}
+            color={t.hintArrow}
+          />
+        ) : null}
       </Svg>
       <Pressable
         onPress={handlePress}

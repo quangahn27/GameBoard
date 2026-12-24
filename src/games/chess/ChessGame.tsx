@@ -44,10 +44,15 @@ export function ChessGame({ onExit }: GameProps) {
   );
 }
 
-// Hai hàm chạy ở luồng AI (xem shared/aiWorker.ts).
+// Các hàm chạy ở luồng AI (xem shared/aiWorker.ts).
 function aiChooseWorklet(input: AiInput, difficulty: Difficulty, timeMs: number | undefined) {
   'worklet';
   return chooseChessMove(input, difficulty, Math.random, timeMs);
+}
+/** Gợi ý: AI mức Khó, không nhiễu, trong `timeMs` (docs/goi-y.md). */
+function aiHintWorklet(input: AiInput, timeMs: number) {
+  'worklet';
+  return chooseChessMove(input, 'hard', Math.random, timeMs);
 }
 function aiEvaluateWorklet(input: AiInput) {
   'worklet';
@@ -109,6 +114,11 @@ function ChessPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
       chess.board().every((row) => row.every((p) => !p || p.color !== winner || p.type === 'k')),
     // Chỉ được đề nghị hòa sau khi mỗi bên đã đi ít nhất 1 nước (FIDE 5.2.3).
     minMovesForDraw: 2,
+    aiHint: async (timeMs) => {
+      const mv = await runInBackground(aiHintWorklet, aiInput(), timeMs);
+      return mv ? { from: mv.from as Square, to: mv.to as Square } : null;
+    },
+    hintTimeLimitMs: thinkTimeLimit('hard'),
     onBack,
   });
   const { result, thinking, turn } = m;
@@ -191,6 +201,7 @@ function ChessPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
           targets={targets}
           lastMove={last ? { from: last.from, to: last.to } : null}
           checkSquare={checkedKingSquare(chess)}
+          hintMove={m.hint}
           disabled={thinking || !!result}
           onSquare={onSquare}
         />

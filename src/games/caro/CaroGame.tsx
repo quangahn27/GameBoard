@@ -32,7 +32,8 @@ const RULES: Record<CaroModeId, string> = {
   '3x3': '3 quân liên tiếp (ngang, dọc, chéo) là thắng. Kín bàn thì hòa. X đi trước, hai bên đổi quân sau mỗi ván.',
 };
 
-/** Chạy ở luồng AI (xem shared/aiWorker.ts). */
+// Chạy ở luồng AI (xem shared/aiWorker.ts). Gợi ý dùng mức Khó (docs/goi-y.md); AI caro nghĩ rất
+// nhanh nên không cần giới hạn thời gian.
 function aiChooseWorklet(state: CaroState, difficulty: Difficulty) {
   'worklet';
   return chooseMove(state, difficulty);
@@ -93,6 +94,10 @@ function CaroPlay({ settings, onBack }: { settings: Settings; onBack: () => void
     },
     aiDelayMs: config.size === 3 ? 450 : 250,
     minMovesForDraw: 1,
+    aiHint: async () => {
+      const i = await runInBackground(aiChooseWorklet, state, 'hard');
+      return i >= 0 ? i : null;
+    },
     onBack,
   });
 
@@ -144,6 +149,7 @@ function CaroPlay({ settings, onBack }: { settings: Settings; onBack: () => void
           width={width}
           disabled={m.thinking || !!r}
           pending={pending}
+          hint={m.hint}
           onPressCell={onPressCell}
         />
       )}

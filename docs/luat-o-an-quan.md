@@ -1,6 +1,6 @@
 # Luật Ô ăn quan: đặc tả cho GameBoard
 
-Ô ăn quan có nhiều luật địa phương. Dưới đây là bộ luật phổ biến nhất, chốt riêng cho app. Các điểm có nhiều cách chơi được ghi rõ ở mục 8 ("Cần chốt").
+Ô ăn quan có nhiều luật địa phương. Dưới đây là bộ luật phổ biến nhất, chốt riêng cho app. Các điểm có nhiều cách chơi được ghi rõ ở mục 8.
 
 ## 1. Bàn chơi
 
@@ -72,9 +72,9 @@
 - Hai người chơi: B ngồi đối diện. Kho và chữ của B xoay 180°.
 - Đi lại: với máy thì lùi về lượt của bạn, hai người thì lùi 1 lượt (lùi cả việc rải lại ở mục 4 nếu có).
 
-## 8. Cần chốt
+## 8. Các điểm đã chốt
 
-| Điểm | Mặc định trong tài liệu này | Cách khác |
+| Điểm | Đã chốt | Cách khác (không dùng) |
 | --- | --- | --- |
 | Giá trị quan | 10 dân | 5 dân |
 | **Quan non** | **Không áp dụng**: ô quan có quân là ăn được ngay | Ô quan chỉ có quan mà dưới 5 dân thì chưa được ăn (rải tới đó coi như ô có quân, hết lượt) |

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { EMPTY_SCORE, addResult, undoCountFor, winnerOf } from '../src/games/shared/session.ts';
+import { EMPTY_SCORE, addResult, canHintFor, undoCountFor, winnerOf } from '../src/games/shared/session.ts';
 
 const parity = (i: number) => (i % 2 === 0 ? 'X' : 'O');
 
@@ -49,4 +49,14 @@ test('undoCountFor: không lùi khi máy đang nghĩ hoặc ván kết thúc vì
   assert.equal(undoCountFor({ ...base, moveCount: 4, thinking: true }), 0);
   assert.equal(undoCountFor({ ...base, moveCount: 4, manualResult: true }), 0);
   assert.equal(undoCountFor({ ...base, vsAI: false, moveCount: 4, manualResult: true }), 0);
+});
+
+test('canHintFor: chỉ bấm gợi ý khi ván đang diễn ra và tới lượt người', () => {
+  const ok = { available: true, hasResult: false, paused: false, thinking: false, hinting: false };
+  assert.equal(canHintFor(ok), true);
+  assert.equal(canHintFor({ ...ok, available: false }), false, 'game không có gợi ý');
+  assert.equal(canHintFor({ ...ok, hasResult: true }), false, 'ván đã kết thúc');
+  assert.equal(canHintFor({ ...ok, paused: true }), false, 'đang tạm dừng');
+  assert.equal(canHintFor({ ...ok, thinking: true }), false, 'máy đang nghĩ');
+  assert.equal(canHintFor({ ...ok, hinting: true }), false, 'đang tính gợi ý');
 });

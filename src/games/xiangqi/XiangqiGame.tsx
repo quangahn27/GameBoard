@@ -35,10 +35,15 @@ const SIDE_NAME: Record<Side, string> = { r: 'Đỏ', b: 'Đen' };
 const RULES =
   'Hết nước đi là thua, kể cả khi không bị chiếu. Chiếu mãi bị xử thua; các kiểu lặp nước khác xử hòa. Tự động hòa khi cả hai bên hết Xe, Mã, Pháo, Tốt, hoặc 50 nước mỗi bên không ăn quân. Hai bên đổi màu quân sau mỗi ván.';
 
-// Hai hàm chạy ở luồng AI (xem shared/aiWorker.ts). Thế cờ được dựng lại từ danh sách nước đi.
+// Các hàm chạy ở luồng AI (xem shared/aiWorker.ts). Thế cờ được dựng lại từ danh sách nước đi.
 function aiChooseWorklet(moves: number[], difficulty: Difficulty, timeMs: number | undefined) {
   'worklet';
   return chooseMove(positionFromMoves(moves), difficulty, Math.random, timeMs);
+}
+/** Gợi ý: AI mức Khó, không nhiễu, trong `timeMs` (docs/goi-y.md). */
+function aiHintWorklet(moves: number[], timeMs: number) {
+  'worklet';
+  return chooseMove(positionFromMoves(moves), 'hard', Math.random, timeMs);
 }
 function aiEvaluateWorklet(moves: number[]) {
   'worklet';
@@ -125,6 +130,11 @@ function XiangqiPlay({ settings, onBack }: { settings: Settings; onBack: () => v
     drawOnTimeout: (winner) => !pos.hasAttackers(colorOf(winner)),
     aiEvaluate: () => runInBackground(aiEvaluateWorklet, moves.map((x) => x.move)),
     minMovesForDraw: 2,
+    aiHint: async (timeMs) => {
+      const mv = await runInBackground(aiHintWorklet, moves.map((x) => x.move), timeMs);
+      return mv >= 0 ? { from: moveFrom(mv), to: moveTo(mv) } : null;
+    },
+    hintTimeLimitMs: thinkTimeLimit('hard'),
     onBack,
   });
   const { result, thinking, turn } = m;
@@ -202,6 +212,7 @@ function XiangqiPlay({ settings, onBack }: { settings: Settings; onBack: () => v
           targets={targets}
           lastMove={last ? { from: moveFrom(last.move), to: moveTo(last.move) } : null}
           checkSquare={inCheck && (pos.b[kingSquare] & 7) === KING ? kingSquare : null}
+          hintMove={m.hint}
           disabled={thinking || !!result}
           onSquare={onSquare}
         />
