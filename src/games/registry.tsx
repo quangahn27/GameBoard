@@ -15,6 +15,8 @@ import { OAnQuanGame } from './oanquan/OAnQuanGame';
 import { OAnQuanIcon } from './oanquan/OAnQuanBoard';
 import { CoGanhGame } from './coganh/CoGanhGame';
 import { CoGanhIcon } from './coganh/CoGanhBoard';
+import { CoLatGame } from './colat/CoLatGame';
+import { CoLatIcon } from './colat/CoLatBoard';
 import { useTheme } from '../ui/theme';
 
 export interface GameProps {
@@ -79,5 +81,12 @@ export const GAMES: GameDefinition[] = [
     subtitle: 'Cờ dân gian: gánh và vây quân',
     Icon: CoGanhIcon,
     Component: CoGanhGame,
+  },
+  {
+    id: 'colat',
+    title: 'Cờ lật',
+    subtitle: 'Kẹp và lật quân trên bàn 8×8',
+    Icon: CoLatIcon,
+    Component: CoLatGame,
   },
 ];

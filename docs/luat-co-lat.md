@@ -45,29 +45,30 @@ Cờ lật là trò chơi lật quân trên bàn 8×8. App dùng luật chuẩn 
 
 ## 4. Giao diện
 
-- Bàn xanh gỗ hoặc nền gỗ của app, kẻ ô. Quân dùng `assets/pieces/co-lat/` (`black.svg`, `white.svg`).
+- Bàn nền gỗ của app (cùng màu bàn cờ tướng, cờ gánh), kẻ ô, 4 chấm sao. Quân dùng `assets/pieces/co-lat/` (`black.svg`, `white.svg`).
 - Chấm nhỏ ở các ô đặt được của bên đang đi. Chạm ô đó là đặt ngay (bàn 8×8 ô đủ lớn, không cần chạm 2 lần như caro 15×15).
-- **Hoạt ảnh lật quân** (khoảng 250 ms, lật lần lượt từ quân gần nhất).
+- **Hoạt ảnh lật quân**: mỗi quân lật trong 250 ms, quân xa hơn 1 ô bắt đầu chậm hơn 70 ms (lật lần lượt từ quân gần nhất). Máy chờ hoạt ảnh xong rồi mới đi.
 - Hiện số quân của mỗi bên cạnh tên.
-- Khi bỏ lượt: hiện thông báo ngắn "Đen không có nước, bỏ lượt" ở dòng trạng thái, rồi tự chuyển lượt.
-- Đi lại: với máy lùi về lượt của bạn (tính cả lượt bỏ), hai người lùi 1 nước.
+- Khi bỏ lượt: lượt tự quay lại bên vừa đi, dòng phụ của trạng thái hiện "Trắng không có nước, bỏ lượt" (tên theo người chơi: Bạn / Máy / Người 1 / Người 2).
+- Đi lại: với máy lùi về lượt của bạn (tính cả lượt bỏ), hai người lùi 1 nước. Danh sách nước chỉ gồm các ô đã đặt, lượt bỏ gắn với nước đặt ngay trước nó, nên đi lại một nước là bỏ luôn lượt bỏ đi kèm.
 
 ## 5. AI
 
-- Dùng **bitboard 64-bit** (hai số `BigInt` hoặc 4 số 32-bit vì Hermes; chọn cách nhanh hơn khi đo). Tính nước đi và lật quân bằng phép dịch bit 8 hướng.
+- Bàn lưu bằng mảng 10×10 có viền (100 ô, viền là giá trị riêng), đi tới đâu lật tới đó và lùi lại được (make / unmake). Đơn giản và đủ nhanh: trên máy tính khoảng 450 000 thế cờ mỗi giây (bitboard nhanh hơn nhưng Hermes không có số nguyên 64 bit).
 - Alpha-beta sâu dần, bảng chuyển vị để sắp nước.
 - Hàm đánh giá (giữa ván):
   - **Góc** (a1, h1, a8, h8): rất có giá trị.
   - Ô kề góc (ô X, ô C) khi góc còn trống: bị trừ điểm.
   - **Độ cơ động**: số nước đi được của mình − đối phương.
   - Quân ổn định (không thể bị lật lại) ở mép bàn.
-- **Tàn cuộc:** còn ≤ 12 ô trống thì tìm hết đến cuối ván, đánh giá bằng chênh lệch số quân.
-- Độ khó: Dễ sâu 1 và chỉ đếm quân. Trung bình sâu 4. Khó không giới hạn, 1,5 giây, tìm hết ở tàn cuộc.
+- **Tàn cuộc:** tìm sâu dần tới tối đa số ô trống còn lại; đủ sâu thì mọi nhánh đều tới cuối ván, kết quả là chênh lệch số quân chính xác (trên máy tính tìm hết được khi còn khoảng 14 ô trống trong 1,5 giây).
+- Độ khó: Dễ sâu 1, chỉ đếm quân, nhiễu nhỏ. Trung bình sâu 4. Khó không giới hạn, 1,5 giây, tìm hết ở tàn cuộc. Đo trên máy tính: Khó thắng Trung bình 6/6 ván, Trung bình thắng Dễ 6/6 ván.
 
 ## 6. Kiểm thử
 
 - Thế đầu: đen có đúng 4 nước (d3, c4, f5, e6).
 - Lật nhiều hướng cùng lúc. Không lật khi dãy kết thúc bằng ô trống hoặc mép bàn.
 - Bỏ lượt bắt buộc. Kết thúc ván khi cả hai cùng hết nước.
-- Perft từ thế đầu (tính cả nước bỏ lượt): độ sâu 1..6 = **4, 12, 56, 244, 1 396, 8 200**.
+- Perft từ thế đầu (tính cả nước bỏ lượt): độ sâu 1..7 = **4, 12, 56, 244, 1 396, 8 200, 55 092**.
+- Tàn cuộc (8 ô trống): điểm AI tìm được khớp với tìm vét cạn.
 - Tổng số quân sau mỗi nước tăng đúng 1.

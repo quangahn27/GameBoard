@@ -70,6 +70,7 @@ test('có các file engine/AI được đánh dấu worklet', () => {
     'src/games/caro/engine.ts',
     'src/games/chess/search.ts',
     'src/games/coganh/engine.ts',
+    'src/games/colat/engine.ts',
     'src/games/oanquan/engine.ts',
     'src/games/xiangqi/engine.ts',
   ]);
