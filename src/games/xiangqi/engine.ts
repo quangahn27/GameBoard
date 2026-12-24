@@ -432,23 +432,18 @@ export class Position {
   }
 
   /**
-   * Bên còn quân tấn công (Xe, Mã, Pháo, Tốt) không. Cờ úp: quân úp chưa lật cũng tính nếu túi quân
-   * chưa lật của bên đó còn Xe, Mã, Pháo hoặc Tốt (nó có thể là quân tấn công).
+   * Bên còn quân tấn công (Xe, Mã, Pháo, Tốt) không. Cờ úp: mọi quân trừ Tướng đều tính, vì Sĩ / Tượng
+   * đã lật đi khắp bàn và chiếu được, còn quân úp lật ra quân nào cũng thành quân đi tự do
+   * (docs/luat-co-up.md mục 6).
    */
   hasAttackers(color: number): boolean {
-    let hidden = false;
     for (let s = 0; s < 90; s++) {
       const pc = this.b[s];
       if (!pc || (pc & 8) !== color) continue;
-      if (pc & HIDDEN) {
-        hidden = true;
-        continue;
-      }
       const t = pc & 7;
-      if (t === ROOK || t === KNIGHT || t === CANNON || t === PAWN) return true;
+      if (this.up ? t !== KING : t === ROOK || t === KNIGHT || t === CANNON || t === PAWN) return true;
     }
-    const p = this.pool;
-    return hidden && p[color | ROOK] + p[color | KNIGHT] + p[color | CANNON] + p[color | PAWN] > 0;
+    return false;
   }
 
   /** Các quân đã bị ăn, theo thứ tự. Quân úp bị ăn thì lấy loại thật nếu nước đi có ghi (cờ úp). */
@@ -745,7 +740,8 @@ export function evaluate(p: Position): number {
   let pieces = 0;
   for (let s = 0; s < 90; s++) {
     const pc = p.b[s];
-    if (pc && (pc & 7) !== PAWN && (pc & 7) !== KING) pieces++;
+    // Quân úp (kể cả quân úp ở ô Tốt) có thể là quân lớn: tính là quân lớn.
+    if (pc && (pc & HIDDEN || ((pc & 7) !== PAWN && (pc & 7) !== KING))) pieces++;
   }
   const endgame = pieces <= 6;
   // Cờ úp: quân úp tính bằng giá trị trung bình của túi quân chưa lật bên đó (docs/luat-co-up.md mục 8).

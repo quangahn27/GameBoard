@@ -61,7 +61,7 @@ Cờ lật là trò chơi lật quân trên bàn 8×8. App dùng luật chuẩn 
   - Ô kề góc (ô X, ô C) khi góc còn trống: bị trừ điểm.
   - **Độ cơ động**: số nước đi được của mình − đối phương.
   - Quân ổn định (không thể bị lật lại) ở mép bàn.
-- **Tàn cuộc:** tìm sâu dần tới tối đa số ô trống còn lại; đủ sâu thì mọi nhánh đều tới cuối ván, kết quả là chênh lệch số quân chính xác (trên máy tính tìm hết được khi còn khoảng 14 ô trống trong 1,5 giây).
+- **Tàn cuộc:** tìm sâu dần tới tối đa số ô trống còn lại; đủ sâu thì mọi nhánh đều tới cuối ván, kết quả là chênh lệch số quân chính xác (đo trên máy tính: còn 12–13 ô trống thì tìm hết trong 0,1–0,5 giây; 14 ô trống cần 2,6–11 giây nên trong 1,5 giây chưa tìm hết, máy dùng kết quả độ sâu lớn nhất đã xong; trên điện thoại ít hơn).
 - Độ khó: Dễ sâu 1, chỉ đếm quân, nhiễu nhỏ. Trung bình sâu 4. Khó không giới hạn, 1,5 giây, tìm hết ở tàn cuộc. Đo trên máy tính: Khó thắng Trung bình 6/6 ván, Trung bình thắng Dễ 6/6 ván.
 
 ## 6. Kiểm thử

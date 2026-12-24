@@ -54,13 +54,17 @@ export interface MatchConfig<Side extends string, R extends { kind: string }, H 
    * (docs/dong-ho.md mục 4). Không có thì bên hết giờ luôn thua.
    */
   drawOnTimeout?: (winner: Side) => boolean;
-  /** Thời gian chờ trước khi máy đi (ms), để giao diện kịp vẽ "Máy đang nghĩ…". */
+  /**
+   * Thời gian chờ trước khi máy nghĩ (ms), để giao diện kịp vẽ "Máy đang nghĩ…" và hoạt ảnh nước vừa
+   * đi chạy xong. Khoảng chờ này không tính vào đồng hồ của máy (docs/dong-ho.md mục 6).
+   */
   aiDelayMs: number;
   /**
-   * true: máy chưa được bắt đầu nghĩ (ví dụ giao diện đang chạy hoạt ảnh nước vừa đi). Máy bắt đầu
-   * khi giá trị trở lại false.
+   * true: bàn cờ đang chạy hoạt ảnh nước vừa đi và chưa bên nào đi tiếp được (ví dụ Ô ăn quan đang rải
+   * quân). Trong lúc đó máy chưa nghĩ, đồng hồ không chạy, chưa báo kết quả do bàn cờ quyết định, các
+   * nút Gợi ý / Hòa / Xin thua bị khóa (Đi lại vẫn được).
    */
-  aiBlocked?: boolean;
+  animating?: boolean;
   /**
    * Điểm thế cờ theo góc nhìn bên tới lượt, để máy quyết định nhận hòa.
    * Không có thì không đề nghị hòa được khi chơi với máy.
@@ -94,6 +98,11 @@ export interface Match<Side extends string, R extends { kind: string }, H = unkn
   thinking: boolean;
   /** Ván đã có nước đi và chưa kết thúc. */
   inProgress: boolean;
+  /**
+   * Bên tới lượt (người chơi) đang được đi: ván chưa xong, máy không nghĩ, không tạm dừng, bàn không
+   * chạy hoạt ảnh. Quân / ô đang chọn chỉ hiện khi true (xin thua, hết giờ, hòa thì bỏ chọn).
+   */
+  canMove: boolean;
   /** Điểm của phiên, tính cả ván đang hiển thị nếu đã kết thúc. */
   score: Score;
   nameOf: (s: Side) => string;
@@ -106,6 +115,7 @@ export interface Match<Side extends string, R extends { kind: string }, H = unkn
   showDraw: boolean;
   canOfferDraw: boolean;
   offerDraw: () => void | Promise<void>;
+  canResign: boolean;
   confirmResign: () => void;
   nextGame: () => void;
   /** Quay lại (nút ‹ và nút Back của Android): hỏi trước nếu ván đang chơi dở. */
@@ -154,10 +164,13 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
   clockRef.current = clock;
 
   const sideOfB = other(sideOfA);
-  const result = manualResult ?? cfg.boardResult;
+  const animating = cfg.animating ?? false;
+  // Kết quả của bàn cờ chỉ báo khi hoạt ảnh nước cuối chạy xong.
+  const result = manualResult ?? (animating ? null : cfg.boardResult);
   const aiSide = vsAI ? sideOfB : null;
   const thinking = !result && !paused && turn === aiSide;
   const inProgress = moveCount > 0 && !result;
+  const canMove = !result && !thinking && !paused && !animating;
   const score = addResult(committed, result, sideOfA);
   const nameOf = (s: Side) => (s === sideOfA ? nameA : nameB);
   const who = (s: Side) => (vsAI ? nameOf(s) : `${nameOf(s)} (${sideName(s)})`);
@@ -173,8 +186,9 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
     setManualResult(draw ? { kind: 'draw', reason: 'timeout' } : { kind: 'timeout', winner });
   };
 
-  // Sau mỗi nước / đi lại / kết thúc / tạm dừng: chốt giờ bên vừa chạy, cộng giờ cho bên vừa đi,
-  // rồi cho đồng hồ bên tới lượt chạy. Đồng hồ chỉ bắt đầu sau nước đầu tiên của ván.
+  // Sau mỗi nước / đi lại / kết thúc / tạm dừng / hết hoạt ảnh: chốt giờ bên vừa chạy, cộng giờ cho bên
+  // vừa đi, rồi cho đồng hồ bên tới lượt chạy. Đồng hồ chỉ bắt đầu sau nước đầu tiên của ván, không chạy
+  // khi bàn đang chạy hoạt ảnh; đồng hồ của máy do lượt máy cho chạy, lúc máy bắt đầu nghĩ.
   useEffect(() => {
     const c0 = clockRef.current;
     const prev = prevMoveCount.current;
@@ -194,10 +208,10 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
       }
       c = addTime(c, mover, tc.incrementSec * 1000);
     }
-    if (moveCount > 0 && !hasResult && !paused) c = startClock(c, turn, now);
+    if (moveCount > 0 && !hasResult && !paused && !animating && turn !== aiSide) c = startClock(c, turn, now);
     setClock(c);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moveCount, turn, hasResult, paused, gameNo]);
+  }, [moveCount, turn, hasResult, paused, animating, gameNo]);
 
   // Phát hiện hết giờ. Chỉ kiểm tra, không vẽ lại màn hình (mặt đồng hồ tự vẽ lại).
   useEffect(() => {
@@ -229,16 +243,22 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
   const resume = () => setPaused(false);
 
   // Máy đi. Hàm aiMove mới nhất được gọi qua ref, nên game không cần bọc nó trong useCallback.
-  const aiBlocked = cfg.aiBlocked ?? false;
   useEffect(() => {
-    if (!thinking || aiBlocked) return;
+    if (!thinking || animating) return;
     let cancelled = false;
     const id = setTimeout(() => {
-      const c = clockRef.current;
+      const now = performance.now();
+      let c = clockRef.current;
+      // Đồng hồ của máy chạy từ lúc máy bắt đầu nghĩ.
+      if (c && aiSide && moveCount > 0) {
+        c = startClock(c, aiSide, now);
+        clockRef.current = c;
+        setClock(c);
+      }
       const limit = cfgRef.current.aiTimeLimitMs;
       const timeMs =
         tc && c && aiSide && limit !== undefined
-          ? aiThinkTime(timeLeft(c, aiSide, performance.now()), tc.incrementSec, limit)
+          ? aiThinkTime(timeLeft(c, aiSide, now), tc.incrementSec, limit)
           : undefined;
       Promise.resolve(cfgRef.current.aiMove(() => cancelled, timeMs)).catch((e: Error) =>
         console.warn('[AI] Lỗi khi máy đi:', e?.message, e?.stack),
@@ -248,7 +268,8 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
       cancelled = true;
       clearTimeout(id);
     };
-  }, [thinking, aiBlocked, moveCount, gameNo, cfg.aiDelayMs]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [thinking, animating, moveCount, gameNo, cfg.aiDelayMs]);
 
   // Số nước hiện tại, để bỏ kết quả đánh giá hòa nếu ván đã đổi trong lúc máy đang tính.
   const moveCountRef = useRef(moveCount);
@@ -286,9 +307,17 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
     ]);
   };
 
+  const canResign = inProgress && !thinking && !animating;
+
   const showDraw = !vsAI || cfg.aiEvaluate !== undefined;
   const canOfferDraw =
-    showDraw && !result && !thinking && !paused && !evaluatingDraw && moveCount >= Math.max(1, cfg.minMovesForDraw);
+    showDraw &&
+    !result &&
+    !thinking &&
+    !paused &&
+    !animating &&
+    !evaluatingDraw &&
+    moveCount >= Math.max(1, cfg.minMovesForDraw);
   const offerDraw = async () => {
     if (vsAI) {
       if (!cfg.aiEvaluate) return;
@@ -340,7 +369,7 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
   const hinting = hintingKey === hintKey && !paused && !result;
   const hint = hintState && hintState.key === hintKey && !paused && !result ? hintState.move : null;
   const showHint = cfg.aiHint !== undefined;
-  const canHint = canHintFor({ available: showHint, hasResult: result !== null, paused, thinking, hinting });
+  const canHint = !animating && canHintFor({ available: showHint, hasResult: result !== null, paused, thinking, hinting });
   const requestHint = () => {
     const aiHint = cfg.aiHint;
     if (!aiHint || !canHint) return;
@@ -386,6 +415,7 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
     result,
     thinking,
     inProgress,
+    canMove,
     score,
     nameOf,
     who,
@@ -394,6 +424,7 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
     showDraw,
     canOfferDraw,
     offerDraw,
+    canResign,
     confirmResign,
     nextGame,
     leave,

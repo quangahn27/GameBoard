@@ -1,11 +1,12 @@
 // Bàn cờ lật 8×8 (docs/luat-co-lat.md mục 4): nền gỗ kẻ ô, quân hai mặt đen / trắng.
-import { type ReactElement, memo, useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, View, type GestureResponderEvent } from 'react-native';
+import { type ReactElement, memo } from 'react';
+import { Animated, Pressable, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Defs, Line, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { SvgXml } from 'react-native-svg';
 
 import { BLACK, SQUARES, colOf, rowOf, sq } from './engine';
 import { LAT_SVGS } from './pieceSvgs';
+import { useFlipAnim } from '../shared/useFlipAnim';
 import { useTheme } from '../../ui/theme';
 
 export const LatPiece = memo(function LatPiece({ color, size }: { color: number; size: number }) {
@@ -15,8 +16,6 @@ export const LatPiece = memo(function LatPiece({ color, size }: { color: number;
 /** Hoạt ảnh lật (mục 4): mỗi quân lật trong FLIP_MS, quân xa hơn 1 ô thì bắt đầu chậm hơn STAGGER_MS. */
 const FLIP_MS = 250;
 const STAGGER_MS = 70;
-/** Giá trị hoạt ảnh khi không lật gì: mọi quân đã ở trạng thái cuối. */
-const DONE = 1e6;
 
 /** Khoảng cách (theo số ô) từ ô vừa đặt tới quân bị lật. */
 const distance = (a: number, b: number) => Math.max(Math.abs(rowOf(a) - rowOf(b)), Math.abs(colOf(a) - colOf(b)));
@@ -37,30 +36,22 @@ interface Props {
   last: { move: number; flips: number[] } | null;
   /** Đổi giá trị thì chạy hoạt ảnh lật các quân của nước `last`; null thì vẽ ngay. */
   flipKey: number | null;
+  /** Ô gợi ý (docs/goi-y.md mục 5): tô sáng và hiện quân mờ màu `hintColor` (bên tới lượt). */
   hint?: number | null;
+  hintColor: number;
   disabled: boolean;
   onSquare: (s: number) => void;
 }
 
 export const CoLatBoard = memo(function CoLatBoard(props: Props) {
-  const { cells, width, targets, last, flipKey, hint = null, disabled, onSquare } = props;
+  const { cells, width, targets, last, flipKey, hint = null, hintColor, disabled, onSquare } = props;
   const t = useTheme();
   const cell = Math.floor(width / 8);
   const w = cell * 8;
 
+  // Giá trị hoạt ảnh tính bằng ms kể từ lúc đặt quân; quân xa hơn bắt đầu lật muộn hơn.
   const total = last ? Math.max(1, flipDuration(last.move, last.flips)) : 1;
-  const anim = useRef(new Animated.Value(DONE)).current;
-  useEffect(() => {
-    if (flipKey === null) {
-      anim.setValue(DONE);
-      return;
-    }
-    anim.setValue(0);
-    const a = Animated.timing(anim, { toValue: total, duration: total, easing: Easing.linear, useNativeDriver: true });
-    a.start();
-    return () => a.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flipKey, anim]);
+  const anim = useFlipAnim(flipKey, total, total);
 
   const left = (s: number) => colOf(s) * cell;
   const top = (s: number) => rowOf(s) * cell;
@@ -94,9 +85,9 @@ export const CoLatBoard = memo(function CoLatBoard(props: Props) {
   if (last) square('last', last.move, t.sqLastMove);
   if (hint !== null) square('hint', hint, t.sqHint);
 
-  const dots = targets.map((s) => (
-    <Circle key={s} cx={left(s) + cell / 2} cy={top(s) + cell / 2} r={cell * 0.12} fill={t.moveHint} />
-  ));
+  const dots = targets
+    .filter((s) => s !== hint)
+    .map((s) => <Circle key={s} cx={left(s) + cell / 2} cy={top(s) + cell / 2} r={cell * 0.12} fill={t.moveHint} />);
 
   const size = Math.round(cell * 0.84);
   const pad = (cell - size) / 2;
@@ -135,6 +126,17 @@ export const CoLatBoard = memo(function CoLatBoard(props: Props) {
           <LatPiece color={3 - c} size={size} />
         </Animated.View>
       </Animated.View>,
+    );
+  }
+  if (hint !== null) {
+    pieces.push(
+      <View
+        key="hint"
+        pointerEvents="none"
+        style={{ position: 'absolute', left: left(hint) + pad, top: top(hint) + pad, width: size, height: size, opacity: 0.5 }}
+      >
+        <LatPiece color={hintColor} size={size} />
+      </View>,
     );
   }
 

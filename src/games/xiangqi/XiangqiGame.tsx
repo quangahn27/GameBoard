@@ -137,33 +137,35 @@ function XiangqiPlay({ settings, onBack }: { settings: Settings; onBack: () => v
     hintTimeLimitMs: thinkTimeLimit('hard'),
     onBack,
   });
-  const { result, thinking, turn } = m;
+  const { result, thinking, turn, canMove } = m;
+  // Quân đang chọn chỉ hiện khi người chơi đang được đi (xin thua, hết giờ, hòa thì bỏ chọn).
+  const sel = canMove ? selected : null;
 
   const targets = useMemo(() => {
     const map = new Map<number, boolean>();
-    if (selected !== null) {
-      for (const mv of legal) if (moveFrom(mv) === selected) map.set(moveTo(mv), pos.b[moveTo(mv)] !== 0);
+    if (sel !== null) {
+      for (const mv of legal) if (moveFrom(mv) === sel) map.set(moveTo(mv), pos.b[moveTo(mv)] !== 0);
     }
     return map;
-  }, [legal, selected, pos, version]);
+  }, [legal, sel, pos, version]);
 
   const onSquare = useCallback(
     (i: number) => {
-      if (result || thinking) return;
+      if (!canMove) return;
       const pc = pos.b[i];
       const mine = pc !== 0 && sideOf(pc & 8) === turn;
-      if (selected !== null) {
-        const mv = legal.find((x) => moveFrom(x) === selected && moveTo(x) === i);
+      if (sel !== null) {
+        const mv = legal.find((x) => moveFrom(x) === sel && moveTo(x) === i);
         if (mv !== undefined) {
           doMove(mv);
           return;
         }
-        setSelected(mine && i !== selected ? i : null);
+        setSelected(mine && i !== sel ? i : null);
         return;
       }
       if (mine) setSelected(i);
     },
-    [result, thinking, pos, turn, selected, legal, doMove],
+    [canMove, pos, turn, sel, legal, doMove],
   );
 
   const who = m.who;
@@ -208,12 +210,12 @@ function XiangqiPlay({ settings, onBack }: { settings: Settings; onBack: () => v
           cells={cells}
           orientation={orientation}
           width={width}
-          selected={selected}
+          selected={sel}
           targets={targets}
           lastMove={last ? { from: moveFrom(last.move), to: moveTo(last.move) } : null}
           checkSquare={inCheck && (pos.b[kingSquare] & 7) === KING ? kingSquare : null}
           hintMove={m.hint}
-          disabled={thinking || !!result}
+          disabled={!canMove}
           onSquare={onSquare}
         />
       )}

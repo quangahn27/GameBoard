@@ -380,9 +380,15 @@ export function positionFromMoves(n: number, moves: Move[]): Position {
 export const sameMove = (a: Move, b: Move) =>
   a.from === b.from && a.to === b.to && a.path.length === b.path.length && a.path.every((s, i) => s === b.path[i]);
 
-/** Ký hiệu nước theo số hiệu ô FMJD, ví dụ "32-28", "19x30". */
-export function notation(n: number, m: Move): string {
-  return `${squareNumber(n, m.from)}${m.caps.length ? 'x' : '-'}${squareNumber(n, m.to)}`;
+/**
+ * Ký hiệu nước theo số hiệu ô FMJD, ví dụ "32-28", "19x30". `legal`: các nước hợp lệ ở thế trước nước
+ * này; nếu có nước ăn khác cùng ô đi và ô đến thì ghi đủ các ô đáp để phân biệt, ví dụ "26x37x48x30".
+ */
+export function notation(n: number, m: Move, legal?: readonly Move[]): string {
+  const num = (s: number) => squareNumber(n, s);
+  if (!m.caps.length) return `${num(m.from)}-${num(m.to)}`;
+  const ambiguous = legal ? legal.some((x) => x.from === m.from && x.to === m.to && !sameMove(x, m)) : false;
+  return [m.from, ...(ambiguous ? m.path : [m.to])].map(num).join('x');
 }
 
 export type DamResult =
@@ -498,13 +504,14 @@ class Searcher {
   search(depth: number, alpha: number, beta: number, ply: number): number {
     if (this.timeUp()) return 0;
     const p = this.p;
+    // Hết nước đi thì thua, xét trước các luật hòa (cùng thứ tự với resultOf).
+    const moves = p.generate();
+    if (!moves.length) return -WIN + ply;
     if (ply > 0) {
       if (p.kingQuiet >= KING_MOVES_LIMIT || this.repeated()) return 0;
       const limit = endgameLimit(p.counts);
       if (limit && p.egCount >= limit) return 0;
     }
-    const moves = p.generate();
-    if (!moves.length) return -WIN + ply;
     // Hết độ sâu: chỉ tìm tiếp khi đang bắt buộc ăn (không đánh giá giữa chuỗi đổi quân).
     if ((depth <= 0 && !moves[0].caps.length) || ply >= MAX_PLY - 1) return evaluate(p);
     const slot = p.hash & TT_MASK;
@@ -531,12 +538,19 @@ class Searcher {
     return best;
   }
 
-  root(maxDepth: number, timeMs: number, noise: number, rng: Rng): { move: Move | null; score: number; depth: number } {
+  /** `scored`: cần điểm thế cờ (đánh giá hòa, phân tích), nên vẫn tìm khi chỉ có một nước đi. */
+  root(
+    maxDepth: number,
+    timeMs: number,
+    noise: number,
+    rng: Rng,
+    scored = false,
+  ): { move: Move | null; score: number; depth: number } {
     const p = this.p;
     this.deadline = Date.now() + timeMs;
     const moves = p.generate();
     if (!moves.length) return { move: null, score: -WIN, depth: 0 };
-    if (moves.length === 1) return { move: moves[0], score: 0, depth: 0 };
+    if (moves.length === 1 && !scored) return { move: moves[0], score: 0, depth: 0 };
     const jitter = moves.map(() => (noise ? (rng() * 2 - 1) * noise : 0));
     const idx = new Map(moves.map((m, i) => [m, i]));
     let best = moves[0];
@@ -596,13 +610,13 @@ export function chooseMove(p: Position, difficulty: Difficulty, rng: Rng = Math.
 
 /** Điểm thế cờ theo góc nhìn bên tới lượt (tìm nông), để máy quyết định nhận hòa (50 = nửa quân thường). */
 export function evaluateForSideToMove(p: Position): number {
-  const r = new Searcher(p.clone()).root(4, 400, 0, Math.random);
+  const r = new Searcher(p.clone()).root(4, 400, 0, Math.random, true);
   return r.depth > 0 ? r.score : evaluate(p);
 }
 
 /** Phân tích để đo/kiểm tra (test, benchmark): nước tốt nhất, điểm, độ sâu đạt được, số nút đã duyệt. */
 export function analyse(p: Position, timeMs: number, maxDepth = MAX_PLY / 2) {
   const s = new Searcher(p.clone());
-  const r = s.root(maxDepth, timeMs, 0, Math.random);
+  const r = s.root(maxDepth, timeMs, 0, Math.random, true);
   return { move: r.move, score: r.score, depth: r.depth, nodes: s.nodes };
 }

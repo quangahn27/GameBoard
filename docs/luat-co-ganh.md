@@ -43,7 +43,7 @@ Sau mỗi nước đi, xét theo thứ tự:
 
 - Quân vừa đi tới điểm `P`. Xét từng **đường thẳng đi qua `P`** (tối đa 4: ngang, dọc, 2 chéo nếu `P` có chéo).
 - Nếu hai điểm kề `P` ở **hai phía đối diện** trên đường đó đều là quân đối phương, thì **cả hai quân đó đổi sang màu của bên vừa đi**.
-- Một nước có thể gánh nhiều đường cùng lúc (tối đa 8 quân).
+- Một nước có thể gánh nhiều đường cùng lúc, tối đa 6 quân: quân vừa đi tới từ một điểm kề, điểm đó giờ trống, nên nhiều nhất 3 trong 4 đường có đủ hai quân đối phương. (Vây thì một nước có thể đổi màu nhiều hơn.)
 - Chỉ quân **chủ động đi vào** mới gánh. Đi vào giữa hai quân đối phương thì mình gánh họ, mình không bị kẹp.
 
 ### 4.2. Vây (chẹt)
@@ -85,7 +85,7 @@ Sau mỗi nước đi, xét theo thứ tự:
 - Bàn nhỏ (25 điểm, tối đa khoảng 30 nước mỗi lượt), dùng **alpha-beta** sâu dần, xếp các nước gánh lên trước, có bảng chuyển vị (Zobrist) để sắp nước như cờ vua.
 - Cuối mỗi nhánh tìm thêm các nước gánh (tối đa 6 nước), để không đánh giá giữa lúc hai bên đang gánh qua lại.
 - Hàm đánh giá: chênh lệch số quân × 100 + chênh lệch số nước đi được (độ cơ động) × 5 − số quân của mình đối phương có thể gánh ngay ở lượt sau (lấy nước gánh được nhiều nhất) × 30.
-- Lặp thế cờ trong lúc tìm thì tính là hòa.
+- Lặp thế cờ trong lúc tìm thì tính là hòa. Quân đổi màu rồi có thể đổi lại, nên thế cờ lặp được qua cả nước gánh: AI so với mọi thế đã gặp trong ván và trên đường tìm, không dừng ở lần đổi màu gần nhất như cờ vua.
 - Độ khó: Dễ sâu 1, nhiễu lớn. Trung bình sâu 3. Khó không giới hạn độ sâu, 1,5 giây (trên máy tính đạt khoảng 9 nước).
 
 ## 9. Kiểm thử
@@ -97,4 +97,6 @@ Sau mỗi nước đi, xét theo thứ tự:
 - Tổng quân luôn là 16 sau mọi nước đi trong 1 000 ván ngẫu nhiên (400 nước đầu mỗi ván); đi lại khôi phục đúng thế cờ.
 - Ván đi ngẫu nhiên luôn kết thúc. Đi ngẫu nhiên thì quân đổi màu qua lại liên tục nên ván rất dài (trung vị khoảng 1 250 nước); ván giữa người hoặc máy ngắn hơn nhiều.
 - Lặp 3 lần và 60 nước không đổi màu thì hòa.
+- Vòng lặp qua nước gánh (A gánh, B gánh lại): bên đang hơn quân không chọn nước gánh lại thành hòa lặp 3 lần.
+- Thế dựng tay còn quân mà không đi được thì thua vì bị vây (ván thật không gặp).
 - AI gánh hết quân / vây khi có thể; AI Khó thắng AI Dễ.

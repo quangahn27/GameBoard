@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useRef } from 'react';
+import React, { memo } from 'react';
 import { Animated, Easing, Pressable, Text, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import { SvgXml } from 'react-native-svg';
@@ -7,6 +7,7 @@ import { type Side, HIDDEN, fileOf, rankOf } from './engine';
 import { XIANGQI_SVGS } from './pieceSvgs';
 import { UP_SVGS } from '../coup/pieceSvgs';
 import { HintArrow } from '../shared/HintArrow';
+import { useFlipAnim } from '../shared/useFlipAnim';
 import { useTheme } from '../../ui/theme';
 
 /** Mã hình quân: r/b + loại; quân úp (cờ úp) là rBack/bBack. */
@@ -51,23 +52,7 @@ export const XiangqiBoard = memo(function XiangqiBoard(props: Props) {
   const rotated = orientation === 'b';
 
   // Lật quân: thu bề ngang về 0 (vẫn mặt lưng) rồi mở ra mặt quân.
-  const anim = useRef(new Animated.Value(1)).current;
-  const flipKey = flip ? flip.key : null;
-  useEffect(() => {
-    if (flipKey === null) {
-      anim.setValue(1);
-      return;
-    }
-    anim.setValue(0);
-    const a = Animated.timing(anim, {
-      toValue: 1,
-      duration: FLIP_MS,
-      easing: Easing.inOut(Easing.quad),
-      useNativeDriver: true,
-    });
-    a.start();
-    return () => a.stop();
-  }, [flipKey, anim]);
+  const anim = useFlipAnim(flip ? flip.key : null, 1, FLIP_MS, Easing.inOut(Easing.quad));
   const scaleX = anim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.05, 1] });
   const backOpacity = anim.interpolate({ inputRange: [0, 0.5, 0.5001, 1], outputRange: [1, 1, 0, 0] });
 

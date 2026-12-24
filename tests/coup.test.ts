@@ -298,16 +298,28 @@ test('ký hiệu: "Úp X1.1 → Pháo", quân đã lật ghi như cờ tướng'
   assert.match(notation(p, raw), /^Úp P2/);
 });
 
-test('hết quân tấn công: quân úp tính là có thể tấn công nếu túi còn Xe, Mã, Pháo, Tốt', () => {
+test('hết quân tấn công (cờ úp): mọi quân trừ Tướng đều tính, chỉ hai Tướng trơ trọi mới hòa', () => {
+  // Quân úp tính là có thể tấn công, kể cả khi túi chỉ còn Sĩ / Tượng (lật ra thì đi khắp bàn).
   const p = position([['K', 4, 0], ['U', 3, 0], ['U', 2, 0], ['k', 3, 9], ['a', 4, 8]]);
-  p.setPool(RED, [ADVISOR, ROOK]);
+  p.setPool(RED, [ADVISOR, ELEPHANT]);
   p.setPool(BLACK, []);
   assert.equal(p.hasAttackers(RED), true);
+  assert.equal(p.hasAttackers(BLACK), true, 'Sĩ đã lật của Đen');
   assert.equal(boardResult(p), null);
-  p.setPool(RED, [ADVISOR, ELEPHANT]);
-  assert.equal(p.hasAttackers(RED), false);
-  assert.deepEqual(boardResult(p), { kind: 'draw', reason: 'no-attackers' });
-  assert.equal(p.hasAttackers(BLACK), false);
+  const bare = position([['K', 4, 0], ['k', 3, 9]]);
+  assert.equal(bare.hasAttackers(RED), false);
+  assert.deepEqual(boardResult(bare), { kind: 'draw', reason: 'no-attackers' });
+});
+
+test('Tướng + 2 Sĩ đã lật chiếu bí được Tướng trơ trọi: không xử hòa', () => {
+  // Đỏ: Tướng (4,0), Sĩ đã lật ở (1,7) và (2,7); Đen chỉ còn Tướng (3,9).
+  const p = position([['K', 4, 0], ['A', 1, 7], ['A', 2, 7], ['k', 3, 9]]);
+  assert.equal(boardResult(p), null);
+  assert.equal(p.hasAttackers(RED), true);
+  const a = analyse(p, 2000, 3);
+  assert.ok(a.score > 90000, `điểm ${a.score}`);
+  p.make(a.move);
+  assert.equal(boardResult(p)?.kind, 'checkmate');
 });
 
 test('200 ván ngẫu nhiên: túi quân khớp quân úp trên bàn, đi lại khôi phục đúng, ván kết thúc hợp lệ', () => {

@@ -16,6 +16,7 @@ import {
   analyse,
   chooseMove,
   endgameLimit,
+  evaluateForSideToMove,
   notation,
   perft,
   resultOf,
@@ -310,4 +311,41 @@ test('chọn nước bằng cách chạm: chạm từng ô đáp, chỉ còn m�
   const lq = q.generate();
   const r2 = tapSquare(lq, { from: at(1, 1), path: [] }, at(3, 3));
   assert.deepEqual(xy(r2.move!.to), [7, 7]);
+});
+
+test('hết nước đi xét trước luật hòa: nước chặn đúng lúc chạm giới hạn tàn cuộc vẫn là thắng', () => {
+  // 2 Vua Trắng (2,2), (0,2) với Vua Đen trơ trọi ở góc (0,0). Trắng (0,2)-(1,1) [36-41] làm Đen hết nước;
+  // giới hạn tàn cuộc 2 Vua với 1 Vua là 10 nước, đã đếm 9.
+  for (const eg of [0, 9]) {
+    const p = pos([[0, 0, B_KING], [2, 2, W_KING], [0, 2, W_KING]]);
+    p.egCount = eg;
+    const block = p.generate().find((m) => m.from === at(0, 2) && m.to === at(1, 1))!;
+    const q = p.clone();
+    q.make(block);
+    assert.deepEqual(resultOf(q), { kind: 'win', winner: 'white', reason: 'blocked' });
+    const a = analyse(p, 500);
+    assert.equal(a.move!.to, at(1, 1), `egCount ${eg}`);
+    assert.ok(a.score > 90000, `egCount ${eg}: điểm ${a.score}`);
+  }
+});
+
+test('đánh giá hòa khi chỉ có một nước (bắt buộc ăn) vẫn tìm, không dùng điểm tĩnh', () => {
+  // Thế của test "thí 1 quân để ăn lại 2 quân" sau khi Trắng đi 32-28: Đen chỉ có một nước ăn bắt buộc,
+  // sau đó Trắng ăn lại 2 quân. Điểm theo góc nhìn Đen phải xấu rõ (máy cầm Trắng không nhận hòa).
+  const p = pos([[1, 1, W_MAN], [2, 2, W_MAN], [4, 4, W_MAN], [5, 5, B_MAN], [5, 3, B_MAN], [3, 5, B_MAN]], BLACK);
+  assert.equal(p.generate().length, 1);
+  assert.ok(evaluateForSideToMove(p) < -50, `điểm ${evaluateForSideToMove(p)}`);
+  const a = analyse(p, 300);
+  assert.ok(a.depth > 0, 'phân tích vẫn tìm khi chỉ có một nước');
+});
+
+test('ký hiệu: nước ăn trùng ô đi và ô đến với nước khác thì ghi đủ các ô đáp', () => {
+  // Hai cách ăn giả định từ (4,8) tới (4,4): qua (2,6) hoặc qua (6,6).
+  const a: Move = { from: at(4, 8), to: at(4, 4), path: [at(2, 6), at(4, 4)], caps: [at(3, 7), at(3, 5)] };
+  const b: Move = { from: at(4, 8), to: at(4, 4), path: [at(6, 6), at(4, 4)], caps: [at(5, 7), at(5, 5)] };
+  const plain = `${squareNumber(N, a.from)}x${squareNumber(N, a.to)}`;
+  assert.equal(notation(N, a), plain);
+  assert.equal(notation(N, a, [a]), plain, 'không trùng thì ghi ngắn');
+  assert.equal(notation(N, a, [a, b]), [a.from, ...a.path].map((s) => squareNumber(N, s)).join('x'));
+  assert.notEqual(notation(N, a, [a, b]), notation(N, b, [a, b]));
 });

@@ -79,6 +79,8 @@ export interface Frame {
   quan: number[];
   storeDan: number[];
   storeQuan: number[];
+  /** Số dân mỗi bên đang nợ (tính đến khung này). */
+  debt: number[];
 }
 
 export type OResult =
@@ -148,6 +150,7 @@ function record(frames: Frame[] | undefined, p: Pos, kind: Frame['kind'], cell: 
     quan: p.quan.slice(),
     storeDan: p.storeDan.slice(),
     storeQuan: p.storeQuan.slice(),
+    debt: p.debt.slice(),
   });
 }
 
@@ -288,8 +291,10 @@ export function evaluate(p: Pos, side: number, ply = 0): number {
   // Dân còn trên hàng mình: cuối ván được thu về, nhưng giữa ván còn có thể bị ăn hoặc rải đi.
   const rows = rowDan(p, side) - rowDan(p, 1 - side);
   let v = diff * UNIT + rows * 3;
-  // Sắp phải rải lại (hàng mình hết dân): mất 5 dân từ kho, có thể phải vay.
+  // Sắp phải rải lại (hàng hết dân): tới lượt thì mất 5 dân từ kho, có thể phải vay. Bên tới lượt đã
+  // rải lại trước khi đi (finishTurn), nên ở thế đang chơi chỉ bên vừa đi có thể hết dân.
   if (rowDan(p, side) === 0) v -= 2 * UNIT;
+  if (rowDan(p, 1 - side) === 0) v += 2 * UNIT;
   return v;
 }
 
@@ -341,6 +346,7 @@ class Searcher {
   root(p: Pos, maxDepth: number, timeMs: number): { scored: Array<{ m: Move; v: number }>; depth: number } {
     this.deadline = Date.now() + timeMs;
     const kids = children(p);
+    if (!kids.length) return { scored: [], depth: 0 };
     let scored = kids.map((k) => ({ m: k.m, v: k.gain * UNIT }));
     let reached = 0;
     for (let depth = 1; depth <= maxDepth; depth++) {
@@ -389,6 +395,8 @@ export function chooseMove(p: Pos, difficulty: Difficulty, rng: Rng = Math.rando
  * ngưỡng nhận hòa chung (50) ứng với hơn 3 điểm (mục 9).
  */
 export function evaluateForSideToMove(p: Pos): number {
+  // Ván đã xong thì không còn bên tới lượt (không đề nghị hòa được).
+  if (p.over) return 0;
   const { scored } = new Searcher().root(p, 4, 400);
   const v = scored.length ? scored[0].v : evaluate(p, p.turn);
   return Math.round((v * 50) / (3 * UNIT));

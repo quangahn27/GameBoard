@@ -302,6 +302,9 @@ export function resultOf(p: Position): GanhResult | null {
   if (p.counts[p.side] === 0) {
     return { kind: 'win', winner: sideOf(3 - p.side), reason: p.lastBlocked() ? 'vay' : 'ganh' };
   }
+  // Còn quân mà không đi được: ván thật không gặp (nước đi trước đã xử vây), chỉ để thế dựng tay
+  // không bị treo.
+  if (!p.hasMoves(p.side)) return { kind: 'win', winner: sideOf(3 - p.side), reason: 'vay' };
   if (p.quiet >= QUIET_LIMIT) return { kind: 'draw', reason: 'quiet' };
   if (p.repetitions() >= 3) return { kind: 'draw', reason: 'repetition' };
   return null;
@@ -358,9 +361,15 @@ class Searcher {
   killers = new Int32Array(MAX_PLY * 2);
   history = new Int32Array(1024);
   p: Position;
+  /** Các thế đã gặp trong ván trước thế gốc của lần tìm. */
+  seen: Set<number>;
+  /** Vị trí của thế gốc trong `p.hist`. */
+  rootIdx: number;
 
   constructor(p: Position) {
     this.p = p;
+    this.seen = new Set(p.hist.slice(0, -1));
+    this.rootIdx = p.hist.length - 1;
   }
 
   timeUp(): boolean {
@@ -368,14 +377,16 @@ class Searcher {
     return this.stopped;
   }
 
-  /** Thế hiện tại đã gặp (cùng bên đi) kể từ lần đổi màu gần nhất: trong lúc tìm tính là hòa. */
+  /**
+   * Thế hiện tại đã gặp (cùng bên đi, vì khóa có tính bên đi): trong lúc tìm tính là hòa. Quân đổi màu
+   * rồi có thể đổi lại, nên thế cờ lặp được qua cả nước gánh: phải xét toàn bộ đường tìm và cả ván, không
+   * dừng ở lần đổi màu gần nhất như cờ vua.
+   */
   repeated(): boolean {
     const p = this.p;
     const h = p.hist;
-    const n = h.length - 1;
-    const stop = Math.max(0, n - p.quiet);
-    for (let i = n - 2; i >= stop; i -= 2) if (h[i] === p.hash) return true;
-    return false;
+    for (let i = h.length - 3; i >= this.rootIdx; i -= 2) if (h[i] === p.hash) return true;
+    return this.seen.has(p.hash);
   }
 
   /** Xếp nước: nước trong bảng chuyển vị, nước gánh nhiều quân, killer, history. */

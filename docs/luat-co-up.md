@@ -43,12 +43,17 @@ Cờ úp (cờ tướng úp) là biến thể của cờ tướng. Mọi luật 
 
 - Thứ tự xáo trộn chốt **ngay từ đầu ván** (dùng một hạt ngẫu nhiên lưu trong state của ván). Như vậy bấm Đi lại rồi đi lại nước đó thì vẫn lật ra đúng quân cũ, không lợi dụng Đi lại để "quay số" được.
 - Mỗi ván mới xáo trộn lại.
+- Đi lại vẫn cho người chơi **biết trước** quân úp: lật thử (hoặc ăn thử quân úp của đối phương), xem quân lật ra rồi bấm Đi lại. App hiện chấp nhận điều này vì Đi lại là tính năng tập chơi, giống như ở cờ tướng đi lại cũng cho biết trước nước máy sẽ đáp. Máy thì không bao giờ biết quân úp.
 
 ## 6. Kết thúc ván
 
 Giống cờ tướng: chiếu bí hoặc bí nước là thua, luật lặp nước và chiếu mãi giữ nguyên, hết giờ thì thua.
 
-Ngoại lệ hết giờ: xử hòa khi đối phương **không còn quân tấn công nào** (Xe, Mã, Pháo, Tốt), **tính cả quân úp có thể là quân tấn công** (quân úp của đối phương chưa lật vẫn tính là có thể tấn công).
+Khác cờ tướng ở luật "hết quân tấn công" (tự động hòa, và ngoại lệ hết giờ): ở cờ úp **mọi quân trừ Tướng đều tính là quân tấn công**:
+- Sĩ, Tượng đã lật đi khắp bàn nên chiếu bí được. Ví dụ Tướng + 2 Sĩ đã lật chiếu bí được Tướng trơ trọi.
+- Quân úp lật ra quân nào thì cũng thành quân đi tự do, kể cả khi lật ra Sĩ hoặc Tượng.
+
+Vì vậy chỉ tự động hòa khi cả hai bên chỉ còn Tướng; hết giờ thì xử hòa khi đối phương chỉ còn Tướng.
 
 ## 7. Giao diện
 
@@ -87,11 +92,12 @@ Cách làm trong app:
   - Thế đầu: hầu hết là nước lật nên cây rất nhỏ, mức Khó xong 32 lớp chỉ với khoảng 16 nghìn nút.
   - Giữa ván (sau 30 nước), trên máy tính: 6 lớp ở 0,3 giây, 7 lớp ở 1,5 giây.
 - Độ khó giống cờ tướng (Dễ / Trung bình / Khó: 0,3 / 0,8 / 1,5 giây).
-- Hết giờ và tự động hòa vì hết quân tấn công (`hasAttackers`): quân úp tính là có thể tấn công nếu túi quân chưa lật bên đó còn Xe, Mã, Pháo hoặc Tốt.
+- Hết giờ và tự động hòa vì hết quân tấn công (`hasAttackers`): ở cờ úp mọi quân trừ Tướng đều tính (mục 6).
+- Đánh giá tàn cuộc (ít quân lớn): quân úp, kể cả quân úp ở ô Tốt, tính là quân lớn vì có thể lật ra Xe, Mã, Pháo, Sĩ, Tượng.
 
 ## 9. Kiểm thử
 
-[tests/coup.test.ts](../tests/coup.test.ts), 15 test:
+[tests/coup.test.ts](../tests/coup.test.ts), 16 test:
 
 - Quân úp đi đúng luật theo vị trí (đủ 6 loại vị trí, cả hai bên).
 - Lật đúng quân theo hạt ngẫu nhiên. Đi lại rồi đi lại cùng nước thì lật ra cùng quân; túi quân, khóa Zobrist được khôi phục.
@@ -104,7 +110,7 @@ Cách làm trong app:
   - Xáo giống hệt cờ tướng (quân lật ra đúng quân ở vị trí đó): 44, 1 920, 79 666, đúng bằng cờ tướng. Đã thử tới độ sâu 4 = 3 290 240.
   - Đổi chỗ Pháo `(7,2)` với Tốt `(0,3)`: 1 923.
 - Ký hiệu "Úp X1.1 → Pháo", cột của Đen.
-- Hết quân tấn công: quân úp tính theo túi quân chưa lật.
+- Hết quân tấn công: quân úp và Sĩ đã lật đều tính; chỉ hai Tướng trơ trọi mới hòa. Tướng + 2 Sĩ đã lật chiếu bí được Tướng trơ trọi (AI tìm ra nước chiếu bí).
 - 200 ván ngẫu nhiên: túi quân luôn khớp số quân úp trên bàn, quân úp chỉ đứng ở vị trí xuất phát, đi lại khôi phục đúng.
 - AI tìm 3 lớp không nhiễu thắng mức Dễ (6 ván, tìm theo độ sâu nên không phụ thuộc tốc độ máy).
 - Bộ test cờ tướng vẫn chạy trên engine chung (perft tới độ sâu 4) để bảo đảm thêm cờ úp không làm sai cờ tướng.

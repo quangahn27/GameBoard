@@ -1,5 +1,5 @@
 // Bàn cờ gánh: 5×5 giao điểm, đường chéo qua các điểm (x + y) chẵn (docs/luat-co-ganh.md mục 1, 6).
-import { type ReactElement, memo, useEffect, useRef } from 'react';
+import { type ReactElement, memo } from 'react';
 import { Animated, Easing, Pressable, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Defs, Line, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { SvgXml } from 'react-native-svg';
@@ -7,6 +7,7 @@ import { SvgXml } from 'react-native-svg';
 import { A, POINTS, hasDiagonals, pt, xOf, yOf } from './engine';
 import { GANH_SVGS } from './pieceSvgs';
 import { HintArrow } from '../shared/HintArrow';
+import { useFlipAnim } from '../shared/useFlipAnim';
 import { useTheme } from '../../ui/theme';
 
 /** Quân cờ gánh: `color` là A (đỏ) hoặc B (xanh). */
@@ -44,22 +45,7 @@ export const CoGanhBoard = memo(function CoGanhBoard(props: Props) {
   const flip = bottom !== A;
 
   // Lật quân: thu bề ngang về 0 (vẫn màu cũ) rồi mở ra với màu mới.
-  const anim = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    if (flipKey === null) {
-      anim.setValue(1);
-      return;
-    }
-    anim.setValue(0);
-    const a = Animated.timing(anim, {
-      toValue: 1,
-      duration: FLIP_MS,
-      easing: Easing.inOut(Easing.quad),
-      useNativeDriver: true,
-    });
-    a.start();
-    return () => a.stop();
-  }, [flipKey, anim]);
+  const anim = useFlipAnim(flipKey, 1, FLIP_MS, Easing.inOut(Easing.quad));
   const scaleX = anim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.05, 1] });
   const oldOpacity = anim.interpolate({ inputRange: [0, 0.5, 0.5001, 1], outputRange: [1, 1, 0, 0] });
 

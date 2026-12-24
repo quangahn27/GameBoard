@@ -109,6 +109,8 @@ function CoDamPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
   const pos = posRef.current;
   const [version, bump] = useReducer((x: number) => x + 1, 0);
   const movesRef = useRef<Move[]>([]);
+  /** Ký hiệu từng nước, tính lúc đi (cần các nước hợp lệ lúc đó để phân biệt nước ăn trùng ô đi / đến). */
+  const notesRef = useRef<string[]>([]);
   /** Quân đang chọn và các ô đáp đã chạm (ăn chuỗi chạm từng ô, mục 5). */
   const [sel, setSel] = useState<Selection | null>(null);
 
@@ -119,12 +121,13 @@ function CoDamPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
 
   const doMove = useCallback(
     (mv: Move) => {
+      notesRef.current.push(notation(n, mv, pos.generate()));
       pos.make(mv);
       movesRef.current.push(mv);
       setSel(null);
       bump();
     },
-    [pos],
+    [pos, n],
   );
 
   const m = useMatch({
@@ -141,6 +144,7 @@ function CoDamPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
       for (let i = 0; i < k; i++) {
         posRef.current.unmake();
         movesRef.current.pop();
+        notesRef.current.pop();
       }
       setSel(null);
       bump();
@@ -148,14 +152,22 @@ function CoDamPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
     reset: () => {
       posRef.current = new Position(n);
       movesRef.current = [];
+      notesRef.current = [];
       setSel(null);
       bump();
     },
     aiMove: async (isCancelled, timeMs) => {
       const mv = await runInBackground(aiChooseWorklet, n, moves.slice(), settings.difficulty, timeMs);
-      if (!mv || isCancelled()) return;
-      const found = posRef.current.generate().find((x) => sameMove(x, mv));
+      if (isCancelled()) return;
+      // Nước từ luồng AI là bản sao: tìm nước tương ứng trong danh sách nước hợp lệ rồi mới đi.
+      const now = posRef.current.generate();
+      const found = mv ? now.find((x) => sameMove(x, mv)) : undefined;
       if (found) doMove(found);
+      else if (now.length) {
+        // Không xảy ra nếu AI đúng; vẫn đi một nước hợp lệ để ván không treo ở "Máy đang nghĩ…".
+        console.warn('[AI] Nước máy chọn không hợp lệ:', mv);
+        doMove(now[0]);
+      }
     },
     aiDelayMs: 150,
     aiTimeLimitMs: thinkTimeLimit(settings.difficulty),
@@ -167,12 +179,14 @@ function CoDamPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
   });
   const { result, thinking, turn, who } = m;
 
-  const humanTurn = !result && !thinking && !m.paused;
+  const humanTurn = m.canMove;
+  // Quân đang chọn chỉ hiện khi người chơi đang được đi (xin thua, hết giờ, hòa thì bỏ chọn).
+  const shownSel = humanTurn ? sel : null;
   const mustCapture = legal.length > 0 && legal[0].caps.length > 0;
   const movable = useMemo(() => new Set(legal.map((mv) => mv.from)), [legal]);
-  const current = currentSquare(sel);
-  const targets = nextTargets(legal, sel);
-  const jumped = jumpedSoFar(legal, sel);
+  const current = currentSquare(shownSel);
+  const targets = nextTargets(legal, shownSel);
+  const jumped = jumpedSoFar(legal, shownSel);
   const dimmed = useMemo(() => {
     if (!humanTurn || !mustCapture) return [];
     const out: number[] = [];
@@ -182,7 +196,7 @@ function CoDamPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
 
   const onSquare = (s: number) => {
     if (!humanTurn) return;
-    const r = tapSquare(legal, sel, s);
+    const r = tapSquare(legal, shownSel, s);
     if (r.move) doMove(r.move);
     else setSel(r.sel);
   };
@@ -203,17 +217,17 @@ function CoDamPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
 
   const last = moves.length ? moves[moves.length - 1] : null;
   const lastBy: Side = moves.length % 2 === 1 ? 'white' : 'black';
-  const lastText = last ? `${SIDE_NAME[lastBy]} ${notation(n, last)}` : '';
+  const lastText = last ? `${SIDE_NAME[lastBy]} ${notesRef.current[notesRef.current.length - 1]}` : '';
   const egLimit = endgameLimit(pos.counts);
   let sub = ' ';
   if (result) sub = last ? `Nước cuối: ${lastText}` : ' ';
-  else if (sel && sel.path.length) sub = 'Chạm ô đáp tiếp theo';
+  else if (shownSel && shownSel.path.length) sub = 'Chạm ô đáp tiếp theo';
   else if (humanTurn && mustCapture) sub = `Bắt buộc ăn: chọn cách ăn được nhiều nhất (${legal[0].caps.length} quân)`;
   else if (egLimit) sub = `Tàn cuộc: còn ${Math.ceil((egLimit - pos.egCount) / 2)} nước mỗi bên thì hòa`;
   else if (pos.kingQuiet >= KING_MOVES_LIMIT - 20)
     sub = `Còn ${Math.ceil((KING_MOVES_LIMIT - pos.kingQuiet) / 2)} nước mỗi bên chỉ đi Vua thì hòa`;
   else if (last) sub = `Nước vừa đi: ${lastText}`;
-  else sub = 'Chạm quân để chọn, chạm ô có chấm để đi';
+  else if (humanTurn) sub = 'Chạm quân để chọn, chạm ô có chấm để đi';
 
   const bottom = m.vsAI ? colorOf(m.sideOfA) : WHITE;
 
@@ -236,7 +250,7 @@ function CoDamPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
           cells={cells}
           bottom={bottom}
           width={width}
-          selected={sel ? sel.from : null}
+          selected={shownSel ? shownSel.from : null}
           current={current}
           targets={targets}
           capture={mustCapture}

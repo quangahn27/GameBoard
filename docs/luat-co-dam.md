@@ -14,7 +14,7 @@ Hai chế độ dùng chung một engine, chỉ khác tham số `size` và số 
 
 - Bàn 10×10 ô, xen kẽ ô sáng và ô tối. **Chỉ dùng 50 ô tối**. Ô góc dưới bên trái của mỗi người chơi là ô tối.
 - Tọa độ trong code: `(x, y)` với `x, y = 0..9`, Trắng ở dưới (`y = 0` là hàng đáy của Trắng). Ô góc `(0,0)` là ô tối, nên ô tối là các ô có `(x + y)` **chẵn**.
-- Ký hiệu chuẩn FMJD đánh số ô tối từ 1 đến 50 (8×8: 1 đến 32), bắt đầu từ góc trên bên trái nhìn từ phía Trắng. App dùng ký hiệu này ở dòng trạng thái để ghi nước vừa đi (ví dụ "Trắng 32-28", "Đen 19x30": dấu `x` là nước ăn) và trong test.
+- Ký hiệu chuẩn FMJD đánh số ô tối từ 1 đến 50 (8×8: 1 đến 32), bắt đầu từ góc trên bên trái nhìn từ phía Trắng. App dùng ký hiệu này ở dòng trạng thái để ghi nước vừa đi (ví dụ "Trắng 32-28", "Đen 19x30": dấu `x` là nước ăn) và trong test. Khi có hai nước ăn cùng ô đi và ô đến (khác quân bị ăn) thì ghi đủ các ô đáp, ví dụ "26x37x48x30", như ký hiệu PDN.
 
 ## 2. Thế ban đầu
 
@@ -56,6 +56,7 @@ Hai chế độ dùng chung một engine, chỉ khác tham số `size` và số 
 | Đối phương hết quân | **Thắng** |
 | Đến lượt mà không có nước đi nào (bị chặn hết) | Bên đó **thua** |
 | Cùng thế cờ lặp lại 3 lần (cùng bên đi) | **Hòa** |
+| Thứ tự xét | Hết nước đi (thua) xét **trước** các luật hòa: nước làm đối phương hết nước đúng lúc chạm giới hạn hòa vẫn là thắng. AI tìm nước cũng xét theo thứ tự này. |
 | 25 nước liên tiếp của mỗi bên chỉ đi Vua, không ăn quân, không đi quân thường | **Hòa** |
 | Tàn cuộc: 3 Vua (hoặc 2 Vua + 1 quân, 1 Vua + 2 quân) đấu 1 Vua: sau 16 nước mỗi bên chưa thắng | **Hòa** |
 | Tàn cuộc: 2 Vua, 1 Vua + 1 quân, hoặc 1 Vua đấu 1 Vua: sau 5 nước mỗi bên chưa thắng | **Hòa** |

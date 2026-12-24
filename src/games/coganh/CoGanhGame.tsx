@@ -148,32 +148,34 @@ function CoGanhPlay({ settings, onBack }: { settings: Settings; onBack: () => vo
     hintTimeLimitMs: thinkTimeLimit('hard'),
     onBack,
   });
-  const { result, thinking, turn, who } = m;
+  const { result, thinking, turn, who, canMove } = m;
+  // Quân đang chọn chỉ hiện khi người chơi đang được đi (xin thua, hết giờ, hòa thì bỏ chọn).
+  const sel = canMove ? selected : null;
 
   const targets = useMemo(() => {
     const map = new Map<number, number>();
-    if (selected !== null) {
-      for (const mv of legal) if (moveFrom(mv) === selected) map.set(moveTo(mv), pos.gainAt(moveTo(mv), pos.side));
+    if (sel !== null) {
+      for (const mv of legal) if (moveFrom(mv) === sel) map.set(moveTo(mv), pos.gainAt(moveTo(mv), pos.side));
     }
     return map;
-  }, [legal, selected, pos, version]);
+  }, [legal, sel, pos, version]);
 
   const onPoint = useCallback(
     (i: number) => {
-      if (result || thinking) return;
+      if (!canMove) return;
       const mine = pos.b[i] === pos.side;
-      if (selected !== null) {
-        const mv = legal.find((x) => moveFrom(x) === selected && moveTo(x) === i);
+      if (sel !== null) {
+        const mv = legal.find((x) => moveFrom(x) === sel && moveTo(x) === i);
         if (mv !== undefined) {
           doMove(mv);
           return;
         }
-        setSelected(mine && i !== selected ? i : null);
+        setSelected(mine && i !== sel ? i : null);
         return;
       }
       if (mine) setSelected(i);
     },
-    [result, thinking, pos, selected, legal, doMove],
+    [canMove, pos, sel, legal, doMove],
   );
 
   let status: string;
@@ -197,7 +199,7 @@ function CoGanhPlay({ settings, onBack }: { settings: Settings; onBack: () => vo
   else if (!result) {
     if (last !== null && flips.length) sub = `${m.nameOf(lastBy)} vừa gánh ${flips.length} quân`;
     else if (pos.quiet >= QUIET_LIMIT - 20) sub = `Còn ${QUIET_LIMIT - pos.quiet} nước không có quân đổi màu thì hòa`;
-    else if (!moves.length) sub = 'Chạm quân để chọn, chạm điểm sáng để đi';
+    else if (!moves.length && canMove) sub = 'Chạm quân để chọn, chạm điểm sáng để đi';
   }
 
   const bottom = m.vsAI ? colorOf(m.sideOfA) : A;
@@ -221,13 +223,13 @@ function CoGanhPlay({ settings, onBack }: { settings: Settings; onBack: () => vo
           cells={cells}
           bottom={bottom}
           width={width}
-          selected={selected}
+          selected={sel}
           targets={targets}
           lastMove={last !== null ? { from: moveFrom(last), to: moveTo(last) } : null}
           flips={flips}
           flipKey={flipKey}
           hintMove={m.hint}
-          disabled={thinking || !!result}
+          disabled={!canMove}
           onPoint={onPoint}
         />
       )}

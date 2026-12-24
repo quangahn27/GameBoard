@@ -49,7 +49,10 @@ export interface StoreInfo {
   quan: number;
   dan: number;
   score: number;
+  /** Số dân bên này đang nợ đối phương (trừ vào điểm). */
   debt: number;
+  /** Số dân đối phương đang nợ bên này (cộng vào điểm). */
+  lent: number;
 }
 
 interface Props {
@@ -329,9 +332,10 @@ export const OAnQuanBoard = memo(function OAnQuanBoard(props: Props) {
 
   const storeText = (side: number) => {
     const s = stores[side];
-    const parts = [`${s.quan} quan`, `${s.dan} dân`];
-    const debt = s.debt > 0 ? ` · nợ ${s.debt}` : '';
-    return `${s.name}: ${parts.join(' + ')} = ${s.score} điểm${debt}`;
+    let sum = `${s.quan} quan + ${s.dan} dân`;
+    if (s.lent > 0) sum += ` + ${s.lent} cho vay`;
+    if (s.debt > 0) sum += ` − ${s.debt} nợ`;
+    return `${s.name}: ${sum} = ${s.score} điểm`;
   };
   const storeLabel = (side: number) => {
     if (arrowsOn === (side === bottom ? 'bottom' : 'top')) return null;

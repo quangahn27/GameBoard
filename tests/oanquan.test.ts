@@ -9,6 +9,7 @@ import {
   MAX_PLIES,
   analyse,
   chooseMove,
+  evaluateForSideToMove,
   initialPos,
   isLegal,
   legalMoves,
@@ -220,4 +221,40 @@ test('AI: tìm sâu được nhiều nước trong thời gian ngắn', () => {
   const r = analyse(initialPos(), 300);
   assert.ok(r.depth >= 4, `độ sâu ${r.depth}`);
   assert.ok(r.move !== null);
+});
+
+test('khung hoạt ảnh ghi số nợ đúng lúc: trước khi vay chưa nợ, sau khi vay mới nợ', () => {
+  let seed = 5;
+  const r = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
+  let borrows = 0;
+  for (let g = 0; g < 2000 && borrows < 20; g++) {
+    let p = initialPos();
+    while (!p.over) {
+      const l = legalMoves(p);
+      const frames: Frame[] = [];
+      const before = p.debt.slice();
+      const next = play(p, l[Math.floor(r() * l.length)], frames);
+      const scatter = frames.findIndex((f) => f.kind === 'scatter' && f.amount > 0);
+      for (let i = 0; i < frames.length; i++) {
+        assert.deepEqual(frames[i].debt, scatter >= 0 && i >= scatter ? next.debt : before);
+      }
+      assert.deepEqual(frames[frames.length - 1].debt, next.debt);
+      if (scatter >= 0) borrows++;
+      p = next;
+    }
+  }
+  assert.ok(borrows >= 5, `số lần vay ${borrows}`);
+});
+
+test('ván đã xong: phân tích và đánh giá không lỗi, máy không chọn nước', () => {
+  let seed = 11;
+  const r = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
+  let p = initialPos();
+  while (!p.over) {
+    const l = legalMoves(p);
+    p = play(p, l[Math.floor(r() * l.length)]);
+  }
+  assert.equal(chooseMove(p, 'hard'), null);
+  assert.doesNotThrow(() => analyse(p, 50));
+  assert.equal(evaluateForSideToMove(p), 0);
 });

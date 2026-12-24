@@ -100,16 +100,20 @@ export function PlayLayout<Side extends string>({
       >
         {boardWidth > 0 ? (
           <BoardFrame>
-            {m.paused ? (
-              // Che bàn cờ khi tạm dừng, để không ai được lợi thời gian suy nghĩ.
-              <View style={[styles.cover, { width: boardWidth, height: Math.floor(boardWidth * boardRatio), backgroundColor: t.surface }]}>
-                <Text style={[styles.coverTitle, { color: t.text }]}>Đã tạm dừng</Text>
-                <Text style={[styles.coverSub, { color: t.textMuted }]}>Đồng hồ đang dừng. Bàn cờ được che lại.</Text>
-                <Button label="Tiếp tục" variant="primary" onPress={m.resume} style={styles.coverBtn} />
+            <View>
+              {/* Tạm dừng thì che bàn cờ, để không ai được lợi thời gian suy nghĩ. Bàn cờ vẫn giữ nguyên bên
+                  dưới (không dựng lại), nên hoạt ảnh nước vừa đi không chạy lại khi tiếp tục. */}
+              <View importantForAccessibility={m.paused ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={m.paused}>
+                {renderBoard(boardWidth)}
               </View>
-            ) : (
-              renderBoard(boardWidth)
-            )}
+              {m.paused ? (
+                <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: t.surface }]}>
+                  <Text style={[styles.coverTitle, { color: t.text }]}>Đã tạm dừng</Text>
+                  <Text style={[styles.coverSub, { color: t.textMuted }]}>Đồng hồ đang dừng. Bàn cờ được che lại.</Text>
+                  <Button label="Tiếp tục" variant="primary" onPress={m.resume} style={styles.coverBtn} />
+                </View>
+              ) : null}
+            </View>
           </BoardFrame>
         ) : null}
       </View>
@@ -135,7 +139,7 @@ export function PlayLayout<Side extends string>({
               label="Xin thua"
               variant="danger"
               onPress={m.confirmResign}
-              disabled={!m.inProgress || m.thinking}
+              disabled={!m.canResign}
               style={styles.flex}
             />
           </>

@@ -12,6 +12,7 @@ import {
   chooseMove,
   initialBoard,
   perft,
+  positionFromMoves,
   resultOf,
   sq,
   squareName,
@@ -241,4 +242,35 @@ test('AI Khó thắng AI Dễ', () => {
     if (res.kind === 'win') points += res.winner === (hardColor === BLACK ? 'black' : 'white') ? 1 : -1;
   }
   assert.ok(points >= 2, `điểm của AI Khó: ${points}`);
+});
+
+test('play() từ chối ô không đặt được, thế cờ giữ nguyên', () => {
+  const p = new Position();
+  const before = p.b.slice();
+  assert.throws(() => p.play(sq(3, 3)), /không đặt được/);
+  assert.deepEqual(p.b, before);
+  assert.deepEqual([...p.counts], [...new Position().counts]);
+});
+
+test('ván ngẫu nhiên có bỏ lượt: dựng lại từ danh sách nước giống hệt đi từng nước; máy trả -1 khi ván xong', () => {
+  let seed = 99;
+  const r = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
+  let passes = 0;
+  for (let g = 0; g < 300; g++) {
+    const p = new Position();
+    const moves: number[] = [];
+    while (!resultOf(p)) {
+      const l = p.generate();
+      const s = l[Math.floor(r() * l.length)];
+      p.play(s);
+      moves.push(s);
+      if (p.last()!.passed) passes++;
+    }
+    const q = positionFromMoves(moves);
+    assert.deepEqual(q.b, p.b);
+    assert.equal(q.side, p.side);
+    assert.equal(q.hash, p.hash);
+    assert.equal(chooseMove(p, 'hard', r, 5), -1);
+  }
+  assert.ok(passes > 20, `số lần bỏ lượt ${passes}`);
 });

@@ -134,8 +134,8 @@ function OAnQuanPlay({ settings, onBack }: { settings: Settings; onBack: () => v
       const latest = gameRef.current.positions[gameRef.current.positions.length - 1];
       if (mv && !isCancelled() && latest === at) doMove(mv);
     },
-    // Máy chờ hoạt ảnh rải quân chạy xong rồi mới nghĩ.
-    aiBlocked: anim !== null,
+    // Đang rải quân: máy chờ, đồng hồ dừng, kết quả báo sau khi rải xong.
+    animating: anim !== null,
     aiDelayMs: 250,
     aiTimeLimitMs: thinkTimeLimit(settings.difficulty),
     aiEvaluate: () => runInBackground(aiEvaluateWorklet, cur),
@@ -164,11 +164,14 @@ function OAnQuanPlay({ settings, onBack }: { settings: Settings; onBack: () => v
     name: m.vsAI ? m.nameOf(sideOfIndex(i)) : `${m.nameOf(sideOfIndex(i))} (${SIDE_NAME[sideOfIndex(i)]})`,
     quan: shown.storeQuan[i],
     dan: shown.storeDan[i],
-    score: score({ ...cur, storeDan: shown.storeDan, storeQuan: shown.storeQuan }, i),
-    debt: cur.debt[i],
+    score: score({ ...cur, storeDan: shown.storeDan, storeQuan: shown.storeQuan, debt: shown.debt }, i),
+    debt: shown.debt[i],
+    lent: shown.debt[1 - i],
   });
 
-  const canAct = !m.result && !m.thinking && !m.paused && !anim;
+  const canAct = m.canMove;
+  // Ô đang chọn chỉ hiện khi người chơi đang được đi (xin thua, hết giờ, hòa thì bỏ chọn).
+  const sel = canAct ? selected : null;
   const onCell = (c: number) => {
     if (!canAct) return;
     if (ownerOf(c) !== cur.turn || cur.dan[c] === 0) {
@@ -178,10 +181,10 @@ function OAnQuanPlay({ settings, onBack }: { settings: Settings; onBack: () => v
     setSelected((s) => (s === c ? null : c));
   };
   const onArrow = (screenDir: -1 | 1) => {
-    if (!canAct || selected === null) return;
+    if (!canAct || sel === null) return;
     // Hàng dưới: sang phải là tăng chỉ số ô; hàng trên thì ngược lại.
-    const dir = (ownerOf(selected) === bottom ? screenDir : -screenDir) as 1 | -1;
-    doMove({ cell: selected, dir });
+    const dir = (ownerOf(sel) === bottom ? screenDir : -screenDir) as 1 | -1;
+    doMove({ cell: sel, dir });
   };
 
   const who = m.who;
@@ -193,8 +196,8 @@ function OAnQuanPlay({ settings, onBack }: { settings: Settings; onBack: () => v
     const b = s[indexOf(m.sideOfB)];
     return `${m.nameA} ${a} – ${b} ${m.nameB}`;
   };
-  if (anim) {
-    // Đang chạy hoạt ảnh nước vừa đi: chưa báo kết quả, chưa báo lượt mới.
+  if (anim && !r) {
+    // Đang chạy hoạt ảnh nước vừa đi: chưa báo kết quả của bàn cờ, chưa báo lượt mới.
     const mover = sideOf((game.moves.length - 1) % 2);
     status = m.vsAI ? (mover === m.sideOfA ? 'Bạn đang rải quân…' : 'Máy đang rải quân…') : `${who(mover)} đang rải quân…`;
   } else if (r?.kind === 'win' && 'scores' in r) {
@@ -214,10 +217,10 @@ function OAnQuanPlay({ settings, onBack }: { settings: Settings; onBack: () => v
   } else {
     status = m.vsAI ? `Lượt của bạn (${SIDE_NAME[sideOf(cur.turn)]})` : `Lượt ${who(sideOf(cur.turn))}`;
   }
-  if (anim) {
+  if (anim && !r) {
     sub = 'Chạm bàn để bỏ qua';
   } else if (!r) {
-    if (selected !== null) sub = 'Chọn hướng rải: chạm mũi tên ◀ hoặc ▶';
+    if (sel !== null) sub = 'Chọn hướng rải: chạm mũi tên ◀ hoặc ▶';
     else if (game.infos.length) {
       const info = game.infos[game.infos.length - 1];
       const mover = sideOf((game.moves.length - 1) % 2);
@@ -226,7 +229,7 @@ function OAnQuanPlay({ settings, onBack }: { settings: Settings; onBack: () => v
         const s = sideOf(info.scatter.side);
         sub += ` · ${m.nameOf(s)} hết dân, rải lại 5 dân${info.scatter.borrowed ? ` (vay ${info.scatter.borrowed})` : ''}`;
       }
-    } else sub = 'Chạm một ô của bạn để bốc quân';
+    } else if (canAct) sub = m.vsAI ? 'Chạm một ô của bạn để bốc quân' : 'Chạm một ô của mình để bốc quân';
   }
 
   const lastMove = game.moves.length ? game.moves[game.moves.length - 1] : null;
@@ -251,7 +254,7 @@ function OAnQuanPlay({ settings, onBack }: { settings: Settings; onBack: () => v
           stores={[storeOf(0), storeOf(1)]}
           turn={anim ? (game.moves.length - 1) % 2 : r ? null : cur.turn}
           flipTop={!m.vsAI}
-          selected={selected}
+          selected={sel}
           lastCell={lastMove ? lastMove.cell : null}
           hint={anim ? null : m.hint}
           focus={frame && frame.cell >= 0 ? frame.cell : null}

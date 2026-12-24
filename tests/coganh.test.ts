@@ -241,3 +241,33 @@ test('AI Khó thắng AI Dễ', () => {
   }
   assert.ok(hardPoints > 0, `điểm của AI Khó: ${hardPoints}`);
 });
+
+test('AI thấy thế lặp qua nước gánh: không chọn nước gánh lại thành hòa khi đang hơn quân', () => {
+  // Vòng 8 nước: A gánh (1,2),(3,2) rồi B gánh lại. Sau 15 nước B tới lượt, hơn 8–5; nước gánh lại
+  // (2,3)-(2,2) lặp thế lần 3 (hòa) nên AI và gợi ý phải đi nước khác.
+  const p = board(['bbbbb', '....b', 'bbbb.', '..a..', 'a...a']);
+  const cycle = [
+    mv(4, 0, 4, 1), mv(2, 2, 2, 3), mv(4, 1, 4, 0), mv(0, 2, 0, 3),
+    mv(2, 1, 2, 2), mv(0, 3, 0, 2), mv(2, 2, 2, 1), mv(2, 3, 2, 2),
+  ];
+  for (let i = 0; i < 15; i++) {
+    assert.ok(p.generate().includes(cycle[i % 8]), `nước ${i}`);
+    p.make(cycle[i % 8]);
+    assert.equal(resultOf(p), null, `nước ${i}`);
+  }
+  const recapture = cycle[7];
+  p.make(recapture);
+  assert.deepEqual(resultOf(p), { kind: 'draw', reason: 'repetition' });
+  p.unmake();
+  const a = analyse(p, 300);
+  assert.notEqual(a.move, recapture);
+  assert.ok(a.score > 100, `điểm ${a.score}`);
+  assert.notEqual(chooseMove(p, 'hard', rng(1), 300), recapture);
+});
+
+test('còn quân mà không đi được (thế dựng tay) thì thua vì bị vây', () => {
+  // A tới lượt, quân A duy nhất ở góc (0,0) bị quân B chặn kín cả 3 điểm kề.
+  const p = board(['bbbbb', 'bbbbb', 'bbbbb', 'bb...', 'ab...'], A);
+  assert.equal(p.hasMoves(A), false);
+  assert.deepEqual(resultOf(p), { kind: 'win', winner: 'b', reason: 'vay' });
+});

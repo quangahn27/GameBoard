@@ -157,11 +157,16 @@ function CoUpPlay({ settings, onBack }: { settings: Settings; onBack: () => void
       if (isCancelled()) return;
       // Nước máy chọn không kèm quân lật: so với danh sách nước hợp lệ rồi mới đi.
       if (legal.includes(mv)) doMove(mv);
+      else if (legal.length) {
+        // Không xảy ra nếu AI đúng; vẫn đi một nước hợp lệ để ván không treo ở "Máy đang nghĩ…".
+        console.warn('[AI] Nước máy chọn không hợp lệ:', mv);
+        doMove(legal[0]);
+      }
     },
     // Chờ hoạt ảnh lật quân của người chơi xong rồi máy mới đi.
     aiDelayMs: 350,
     aiTimeLimitMs: thinkTimeLimit(settings.difficulty),
-    // Hết giờ nhưng bên kia không còn quân tấn công (tính cả quân úp có thể là quân tấn công): hòa.
+    // Hết giờ nhưng bên kia chỉ còn Tướng (cờ úp: mọi quân khác đều có thể chiếu bí): hòa.
     drawOnTimeout: (winner) => !pos.hasAttackers(colorOf(winner)),
     aiEvaluate: () => runInBackground(aiEvaluateWorklet, moves.map((x) => x.move)),
     minMovesForDraw: 2,
@@ -172,33 +177,35 @@ function CoUpPlay({ settings, onBack }: { settings: Settings; onBack: () => void
     hintTimeLimitMs: thinkTimeLimit('hard'),
     onBack,
   });
-  const { result, thinking, turn } = m;
+  const { result, thinking, turn, canMove } = m;
+  // Quân đang chọn chỉ hiện khi người chơi đang được đi (xin thua, hết giờ, hòa thì bỏ chọn).
+  const sel = canMove ? selected : null;
 
   const targets = useMemo(() => {
     const map = new Map<number, boolean>();
-    if (selected !== null) {
-      for (const mv of legal) if (moveFrom(mv) === selected) map.set(moveTo(mv), pos.b[moveTo(mv)] !== 0);
+    if (sel !== null) {
+      for (const mv of legal) if (moveFrom(mv) === sel) map.set(moveTo(mv), pos.b[moveTo(mv)] !== 0);
     }
     return map;
-  }, [legal, selected, pos, version]);
+  }, [legal, sel, pos, version]);
 
   const onSquare = useCallback(
     (i: number) => {
-      if (result || thinking) return;
+      if (!canMove) return;
       const pc = pos.b[i];
       const mine = pc !== 0 && sideOf(pc & 8) === turn;
-      if (selected !== null) {
-        const mv = legal.find((x) => moveFrom(x) === selected && moveTo(x) === i);
+      if (sel !== null) {
+        const mv = legal.find((x) => moveFrom(x) === sel && moveTo(x) === i);
         if (mv !== undefined) {
           doMove(mv);
           return;
         }
-        setSelected(mine && i !== selected ? i : null);
+        setSelected(mine && i !== sel ? i : null);
         return;
       }
       if (mine) setSelected(i);
     },
-    [result, thinking, pos, turn, selected, legal, doMove],
+    [canMove, pos, turn, sel, legal, doMove],
   );
 
   const who = m.who;
@@ -216,10 +223,10 @@ function CoUpPlay({ settings, onBack }: { settings: Settings; onBack: () => void
   else {
     status = {
       repetition: 'Hòa: lặp nước',
-      'no-attackers': 'Hòa: hai bên hết quân tấn công',
+      'no-attackers': 'Hòa: hai bên chỉ còn Tướng',
       fifty: 'Hòa: 50 nước không ăn quân',
       agreed: 'Hòa (thỏa thuận)',
-      timeout: 'Hòa: hết giờ, nhưng đối phương không còn quân tấn công',
+      timeout: 'Hòa: hết giờ, nhưng đối phương chỉ còn Tướng',
     }[result.reason];
   }
 
@@ -256,13 +263,13 @@ function CoUpPlay({ settings, onBack }: { settings: Settings; onBack: () => void
               cells={cells}
               orientation={orientation}
               width={width}
-              selected={selected}
+              selected={sel}
               targets={targets}
               lastMove={last ? { from: moveFrom(last.move), to: moveTo(last.move) } : null}
               checkSquare={inCheck && (pos.b[kingSquare] & 7) === KING ? kingSquare : null}
               hintMove={m.hint}
               flip={flip}
-              disabled={thinking || !!result}
+              disabled={!canMove}
               onSquare={onSquare}
             />
             <CapturedTray pieces={capturedBy(orientation)} width={cell * 9} height={trayH} owner={who(orientation)} />

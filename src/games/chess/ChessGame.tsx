@@ -121,13 +121,15 @@ function ChessPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
     hintTimeLimitMs: thinkTimeLimit('hard'),
     onBack,
   });
-  const { result, thinking, turn } = m;
+  const { result, thinking, turn, canMove } = m;
+  // Quân đang chọn chỉ hiện khi người chơi đang được đi (xin thua, hết giờ, hòa thì bỏ chọn).
+  const sel = canMove ? selected : null;
 
   const targets = useMemo(() => {
     const map = new Map<Square, boolean>();
-    if (selected) for (const mv of movesFrom(chess, selected)) map.set(mv.to, !!mv.captured);
+    if (sel) for (const mv of movesFrom(chess, sel)) map.set(mv.to, !!mv.captured);
     return map;
-  }, [chess, selected, version]);
+  }, [chess, sel, version]);
 
   const doMove = (from: Square, to: Square, promo?: string) => {
     chess.move({ from, to, promotion: promo });
@@ -138,14 +140,14 @@ function ChessPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
 
   const onSquare = useCallback(
     (sq: Square) => {
-      if (result || thinking) return;
+      if (!canMove) return;
       const piece = chess.get(sq);
       const mine = piece && piece.color === turn;
-      if (selected) {
-        const moves = movesFrom(chess, selected);
+      if (sel) {
+        const moves = movesFrom(chess, sel);
         let candidates = moves.filter((mv) => mv.to === sq);
         // Nhập thành bằng cách chạm Vua rồi chạm Xe của mình.
-        if (!candidates.length && mine && piece.type === 'r' && chess.get(selected)?.type === 'k') {
+        if (!candidates.length && mine && piece.type === 'r' && chess.get(sel)?.type === 'k') {
           const flag = sq[0] === 'h' ? 'k' : sq[0] === 'a' ? 'q' : '';
           candidates = flag ? moves.filter((mv) => mv.flags.includes(flag)) : [];
         }
@@ -155,12 +157,12 @@ function ChessPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
           else doMove(c.from, c.to);
           return;
         }
-        setSelected(mine && sq !== selected ? sq : null);
+        setSelected(mine && sq !== sel ? sq : null);
         return;
       }
       if (mine) setSelected(sq);
     },
-    [chess, result, thinking, selected, turn, version],
+    [chess, canMove, sel, turn, version],
   );
 
   const who = m.who;
@@ -197,20 +199,20 @@ function ChessPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
           board={chess.board()}
           orientation={orientation}
           width={width}
-          selected={selected}
+          selected={sel}
           targets={targets}
           lastMove={last ? { from: last.from, to: last.to } : null}
           checkSquare={checkedKingSquare(chess)}
           hintMove={m.hint}
-          disabled={thinking || !!result}
+          disabled={!canMove}
           onSquare={onSquare}
         />
       )}
     >
       <PromotionPicker
-        visible={!!promotion}
+        visible={!!promotion && canMove}
         color={turn}
-        onPick={(p) => promotion && doMove(promotion.from, promotion.to, p)}
+        onPick={(p) => promotion && canMove && doMove(promotion.from, promotion.to, p)}
         onCancel={() => setPromotion(null)}
       />
     </PlayLayout>

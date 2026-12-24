@@ -194,6 +194,8 @@ export class Position {
    * phương bỏ lượt (bắt buộc, mục 2), lượt quay lại mình.
    */
   play(s: number): void {
+    // Nước sai làm hỏng thế cờ mà không báo gì (đếm quân lệch bàn), nên chặn ngay.
+    if (!this.canPlay(s, this.side)) throw new Error(`Cờ lật: ô ${s} không đặt được`);
     this.makeRaw(s);
     const opp = this.side;
     if (!this.hasMoves(opp) && this.hasMoves(3 - opp)) {
@@ -306,14 +308,20 @@ function finalScore(p: Position): number {
   return 0;
 }
 
-/** Số quân màu `color` nằm liền nhau dọc mép bàn bắt đầu từ các góc của màu đó (không thể bị lật lại). */
+/**
+ * Số quân màu `color` nằm liền nhau dọc mép bàn bắt đầu từ các góc của màu đó (không thể bị lật lại).
+ * Mỗi quân chỉ đếm một lần: mép kín cả 8 ô thì hai góc chia đôi 6 ô giữa.
+ */
 function stableEdges(b: Int8Array, color: number): number {
   let n = 0;
   for (const [corner, d1, d2] of EDGE_RUNS) {
     if (b[corner] !== color) continue;
     n++;
     for (const d of [d1, d2]) {
-      for (let s = corner + d; b[s] === color; s += d) n++;
+      let k = 0;
+      for (let s = corner + d; k < 7 && b[s] === color; s += d) k++;
+      // k = 7: chạy tới tận góc bên kia (cũng của màu này và tự đếm), mép kín.
+      n += k === 7 ? 3 : k;
     }
   }
   return n;

@@ -131,14 +131,14 @@ function CoLatPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
     hintTimeLimitMs: thinkTimeLimit('hard'),
     onBack,
   });
-  const { result, thinking, turn, who } = m;
+  const { result, thinking, turn, who, canMove } = m;
 
   const onSquare = useCallback(
     (s: number) => {
-      if (result || thinking) return;
+      if (!canMove) return;
       if (legal.includes(s)) doMove(s);
     },
-    [result, thinking, legal, doMove],
+    [canMove, legal, doMove],
   );
 
   let status: string;
@@ -160,10 +160,7 @@ function CoLatPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
     sub = last.passed
       ? `${m.nameOf(otherSide(mover))} không có nước, bỏ lượt`
       : `${m.nameOf(mover)} vừa lật ${last.flips.length} quân`;
-  } else if (!result) sub = 'Chạm ô có chấm để đặt quân';
-
-  // Chỉ hiện chấm ô đặt được khi tới lượt người chơi.
-  const showTargets = !result && !thinking && !m.paused;
+  } else if (canMove) sub = 'Chạm ô có chấm để đặt quân';
 
   return (
     <PlayLayout
@@ -182,11 +179,13 @@ function CoLatPlay({ settings, onBack }: { settings: Settings; onBack: () => voi
         <CoLatBoard
           cells={cells}
           width={width}
-          targets={showTargets ? legal : []}
+          // Chỉ hiện chấm ô đặt được khi tới lượt người chơi.
+          targets={canMove ? legal : []}
           last={last && last.move ? { move: last.move, flips: last.flips } : null}
           flipKey={flipKey}
           hint={m.hint}
-          disabled={thinking || !!result}
+          hintColor={pos.side}
+          disabled={!canMove}
           onSquare={onSquare}
         />
       )}
