@@ -17,6 +17,8 @@ import { CoGanhGame } from './coganh/CoGanhGame';
 import { CoGanhIcon } from './coganh/CoGanhBoard';
 import { CoLatGame } from './colat/CoLatGame';
 import { CoLatIcon } from './colat/CoLatBoard';
+import { CoDamGame } from './codam/CoDamGame';
+import { CoDamIcon } from './codam/CoDamBoard';
 import { useTheme } from '../ui/theme';
 
 export interface GameProps {
@@ -88,5 +90,12 @@ export const GAMES: GameDefinition[] = [
     subtitle: 'Kẹp và lật quân trên bàn 8×8',
     Icon: CoLatIcon,
     Component: CoLatGame,
+  },
+  {
+    id: 'codam',
+    title: 'Cờ đam',
+    subtitle: 'Luật quốc tế, bàn 10×10 hoặc 8×8',
+    Icon: CoDamIcon,
+    Component: CoDamGame,
   },
 ];

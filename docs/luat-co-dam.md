@@ -14,7 +14,7 @@ Hai chế độ dùng chung một engine, chỉ khác tham số `size` và số 
 
 - Bàn 10×10 ô, xen kẽ ô sáng và ô tối. **Chỉ dùng 50 ô tối**. Ô góc dưới bên trái của mỗi người chơi là ô tối.
 - Tọa độ trong code: `(x, y)` với `x, y = 0..9`, Trắng ở dưới (`y = 0` là hàng đáy của Trắng). Ô góc `(0,0)` là ô tối, nên ô tối là các ô có `(x + y)` **chẵn**.
-- Ký hiệu chuẩn FMJD đánh số ô tối từ 1 đến 50. App không hiện ký hiệu này, chỉ dùng trong test để đối chiếu với tài liệu bên ngoài.
+- Ký hiệu chuẩn FMJD đánh số ô tối từ 1 đến 50 (8×8: 1 đến 32), bắt đầu từ góc trên bên trái nhìn từ phía Trắng. App dùng ký hiệu này ở dòng trạng thái để ghi nước vừa đi (ví dụ "Trắng 32-28", "Đen 19x30": dấu `x` là nước ăn) và trong test.
 
 ## 2. Thế ban đầu
 
@@ -58,24 +58,29 @@ Hai chế độ dùng chung một engine, chỉ khác tham số `size` và số 
 | Cùng thế cờ lặp lại 3 lần (cùng bên đi) | **Hòa** |
 | 25 nước liên tiếp của mỗi bên chỉ đi Vua, không ăn quân, không đi quân thường | **Hòa** |
 | Tàn cuộc: 3 Vua (hoặc 2 Vua + 1 quân, 1 Vua + 2 quân) đấu 1 Vua: sau 16 nước mỗi bên chưa thắng | **Hòa** |
-| Tàn cuộc: 2 Vua đấu 1 Vua, hoặc 1 Vua đấu 1 Vua: sau 5 nước mỗi bên chưa thắng | **Hòa** |
+| Tàn cuộc: 2 Vua, 1 Vua + 1 quân, hoặc 1 Vua đấu 1 Vua: sau 5 nước mỗi bên chưa thắng | **Hòa** |
 | Xin thua / thỏa thuận hòa | Như các game khác |
 | Hết giờ | Bên hết giờ **thua**, không có ngoại lệ (xem mục 8) |
+
+- Đếm nước tàn cuộc: bắt đầu từ lúc lực lượng hai bên thành một trong các thế trên; lực lượng thay đổi (ăn quân, phong Vua) thì đếm lại từ đầu. Dòng trạng thái hiện số nước còn lại.
+- Hai cỡ bàn dùng chung các luật hòa này.
 
 ## 5. Giao diện
 
 - Bàn 10×10, ô tối màu gỗ đậm, ô sáng gỗ nhạt. Quân dùng `assets/pieces/co-dam/`: `wM.svg`, `bM.svg` (quân thường trắng, đen), `wK.svg`, `bK.svg` (Vua có vương miện).
-- Chạm quân để chọn. Nếu đang bắt buộc ăn thì **chỉ chọn được các quân ăn được nhiều nhất**, các quân khác mờ đi, dòng trạng thái ghi "Bắt buộc ăn".
+- Chạm quân để chọn, chấm ở ô đến (vòng tròn nếu là nước ăn). Nếu đang bắt buộc ăn thì **chỉ chọn được các quân ăn được nhiều nhất**, các quân khác mờ đi, dòng trạng thái ghi "Bắt buộc ăn" kèm số quân ăn được.
 - **Ăn chuỗi:** chạm lần lượt từng ô đáp. Mỗi lần chạm, quân nhảy tới ô đó, quân bị nhảy qua mờ đi (chưa nhấc ra). Khi chỉ còn một đường đi hợp lệ thì tự đi hết. Xong chuỗi thì nhấc hết quân bị ăn.
-- Đánh dấu nước vừa đi (cả đường nhảy).
+- Đánh dấu nước vừa đi (cả đường nhảy). Gợi ý vẽ mũi tên theo từng chặng của đường ăn.
+- Logic chạm chọn đường ăn nằm ở `src/games/codam/selection.ts` (hàm thuần, có test).
 - Đi lại: với máy lùi về lượt của bạn, hai người lùi 1 nước (cả chuỗi ăn là 1 nước).
 
 ## 6. AI
 
 - Sinh nước đi theo mục 3, có tính bắt buộc ăn nhiều nhất. Mỗi nước ăn chuỗi là một nước.
 - Alpha-beta sâu dần, quiescence (xét tiếp khi còn bắt buộc ăn), bảng chuyển vị để sắp nước.
-- Hàm đánh giá: quân thường 100, Vua 300; cộng điểm khi quân tiến gần hàng phong, giữ hàng cuối của mình, giữ khối ở giữa; trừ điểm quân bị cô lập.
-- Độ khó: Dễ sâu 2 với nhiễu lớn. Trung bình sâu 4. Khó không giới hạn, 1,5 giây.
+- Hàm đánh giá: quân thường 100, Vua 300; cộng điểm khi quân tiến gần hàng phong (tăng theo bình phương số hàng đã tiến), giữ hàng cuối của mình khi còn nhiều quân, đứng ở các cột giữa.
+- Lặp thế cờ trong lúc tìm thì tính là hòa; các luật hòa ở mục 4 cũng được xét trong lúc tìm.
+- Độ khó: Dễ sâu 2 với nhiễu lớn. Trung bình sâu 4. Khó không giới hạn, 1,5 giây (trên máy tính đạt khoảng 10 nước ở bàn 10×10). Đo trên máy tính: Khó thắng Trung bình 4/4 ván, Trung bình thắng Dễ 4/4 ván.
 
 ## 7. Kiểm thử
 
@@ -84,7 +89,10 @@ Hai chế độ dùng chung một engine, chỉ khác tham số `size` và số 
 - Không nhảy qua cùng một quân 2 lần. Quân bị ăn vẫn chặn đường trong lúc ăn chuỗi.
 - Đi qua hàng cuối trong lúc ăn chuỗi thì không phong. Dừng ở hàng cuối thì phong.
 - Hết nước đi là thua. Các luật hòa ở mục 4.
-- Perft từ thế đầu 10×10: độ sâu 1..5 = **9, 81, 658, 4 265, 27 117** (số liệu đã công bố cho luật quốc tế, sẽ kiểm lại khi code).
+- Perft từ thế đầu 10×10: độ sâu 1..6 = **9, 81, 658, 4 265, 27 117, 167 140**, khớp số liệu đã công bố cho luật quốc tế.
+- Perft 8×8: độ sâu 1..6 = **7, 49, 302, 1 469, 7 473, 37 628**. Không tìm được số liệu công bố cho luật quốc tế trên bàn 8×8; đây là số do chính engine tính (cùng code với bàn 10×10), giữ làm mốc chống hồi quy. Checkers kiểu Anh cho 7 361 ở độ sâu 5 vì quân thường không được ăn lùi.
+- Chạm chọn đường ăn: chạm từng ô đáp, chỉ còn một đường thì tự đi hết.
+- AI tìm được nước thí 1 quân để ăn lại 2 quân; AI Khó thắng AI Dễ.
 
 ## 8. Các điểm đã chốt
 
