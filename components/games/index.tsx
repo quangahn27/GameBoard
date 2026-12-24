@@ -24,6 +24,8 @@ import { XiangqiPlay } from './xiangqi/XiangqiPlay';
 
 export interface GameUI {
   Icon: ComponentType<{ size: number }>;
+  /** Hai màu chuyển của ảnh bìa game (GameArt): sáng → tối. */
+  tint: [string, string];
   // Mỗi màn hình chơi nhận thiết lập đúng kiểu của game; danh mục chỉ biết kiểu chung GameSettings.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   Play: ComponentType<PlayProps<any>>;
@@ -43,12 +45,12 @@ function CaroIcon({ size }: { size: number }) {
 }
 
 export const GAME_UI: Record<GameId, GameUI> = {
-  caro: { Icon: CaroIcon, Play: CaroPlay },
-  chess: { Icon: ({ size }) => <PieceIcon code="wN" size={size} />, Play: ChessPlay },
-  xiangqi: { Icon: ({ size }) => <XiangqiPiece code="rK" size={size} />, Play: XiangqiPlay },
-  codam: { Icon: CoDamIcon, Play: CoDamPlay },
-  colat: { Icon: CoLatIcon, Play: CoLatPlay },
-  oanquan: { Icon: OAnQuanIcon, Play: OAnQuanPlay },
-  coganh: { Icon: CoGanhIcon, Play: CoGanhPlay },
-  coup: { Icon: CoUpIcon, Play: CoUpPlay },
+  caro: { Icon: CaroIcon, tint: ['#2F7A78', '#143433'], Play: CaroPlay },
+  chess: { Icon: ({ size }) => <PieceIcon code="wN" size={size} />, tint: ['#4C6386', '#1F2838'], Play: ChessPlay },
+  xiangqi: { Icon: ({ size }) => <XiangqiPiece code="rK" size={size} />, tint: ['#A3412F', '#451811'], Play: XiangqiPlay },
+  codam: { Icon: CoDamIcon, tint: ['#8F5E34', '#3A2412'], Play: CoDamPlay },
+  colat: { Icon: CoLatIcon, tint: ['#3F7D4C', '#18331E'], Play: CoLatPlay },
+  oanquan: { Icon: OAnQuanIcon, tint: ['#A57B26', '#45320D'], Play: OAnQuanPlay },
+  coganh: { Icon: CoGanhIcon, tint: ['#5C4D8F', '#241D40'], Play: CoGanhPlay },
+  coup: { Icon: CoUpIcon, tint: ['#7E3554', '#331424'], Play: CoUpPlay },
 };

@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true
     },
@@ -26,17 +26,14 @@
     "plugins": [
       "expo-build-properties",
       "./plugins/withReleaseSigning",
+      "./plugins/withDarkSystemBars",
       [
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 280,
           "resizeMode": "contain",
-          "backgroundColor": "#F6F4F1",
-          "dark": {
-            "image": "./assets/splash-icon.png",
-            "backgroundColor": "#141210"
-          }
+          "backgroundColor": "#161412"
         }
       ],
       "expo-router"

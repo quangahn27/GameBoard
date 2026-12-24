@@ -1,8 +1,7 @@
-// Màu, cỡ chữ, khoảng cách dùng chung (docs/giao-dien.md). Giao diện sáng hiện đại, một màu chính
-// (đỏ son); bàn cờ giữ chất liệu gỗ. Có bản tối theo cài đặt hệ thống (hooks/useTheme.ts).
+// Màu, cỡ chữ, khoảng cách dùng chung (docs/giao-dien.md). Một bảng màu tối cố định kiểu "phòng chơi":
+// nền than ấm, màu chính vàng đồng, màu nhấn đỏ son; bàn cờ giữ chất liệu gỗ.
 
 export interface Theme {
-  dark: boolean;
   /** Nền màn hình, nền thẻ, nền phụ (ô chọn, chip), viền mảnh. */
   bg: string;
   surface: string;
@@ -15,7 +14,7 @@ export interface Theme {
   primaryText: string;
   /** Nền nhạt của màu chính (biểu tượng game, thẻ đang tới lượt). */
   primarySoft: string;
-  /** Màu nhấn phụ (vàng đồng): huy hiệu, điểm nhấn nhỏ. */
+  /** Màu nhấn phụ (đỏ son): logo, điểm nhấn nhỏ. */
   accent: string;
   danger: string;
   success: string;
@@ -60,81 +59,40 @@ export const FONT = { caption: 12, small: 13, body: 15, bodyLg: 16, title: 18, h
 /** Vùng chạm tối thiểu (Material: 48dp). */
 export const TOUCH = 48;
 
-const boardLight = {
-  board: '#FBF3E2',
-  boardLine: '#C9AE85',
-  lastMove: '#F3E3A6',
-  winCell: '#BFE3C6',
-  x: '#1E5BD8',
-  o: '#D7263D',
-  sqLight: '#EEE2C8',
-  sqDark: '#B08B5E',
-  sqSelected: 'rgba(47, 93, 80, 0.45)',
-  sqLastMove: 'rgba(230, 200, 60, 0.45)',
-  sqCheck: 'rgba(215, 38, 61, 0.65)',
-  moveHint: 'rgba(31, 27, 22, 0.28)',
-  sqHint: 'rgba(52, 120, 220, 0.42)',
-  hintArrow: 'rgba(30, 90, 200, 0.8)',
-  xqBoard: '#E9C98F',
-  xqLine: '#6B4421',
-  wood: '#9A6434',
-  woodLight: '#C4915B',
-  woodGrain: '#5E3A1A',
-  onWood: '#FFF3DC',
-};
-
-export const LIGHT: Theme = {
-  dark: false,
-  bg: '#F6F4F1',
-  surface: '#FFFFFF',
-  surfaceAlt: '#F1EDE7',
-  border: '#E7E1D8',
-  text: '#1D1A17',
-  textMuted: '#6F675E',
-  primary: '#B3312A',
-  primaryText: '#FFFFFF',
-  primarySoft: '#FBEDEA',
-  accent: '#C4952B',
-  danger: '#B3261E',
-  success: '#2E7D4F',
-  shadow: '#3A2A1A',
-  ...boardLight,
-};
-
-export const DARK: Theme = {
-  dark: true,
-  bg: '#141210',
-  surface: '#1F1C19',
-  surfaceAlt: '#2A2622',
-  border: '#36312B',
-  text: '#F3EFE9',
-  textMuted: '#A9A097',
-  primary: '#E8695E',
-  primaryText: '#1A0F0D',
-  primarySoft: '#3A211E',
-  accent: '#E2B451',
-  danger: '#F2B8B5',
+/** Bảng màu duy nhất của app: "phòng chơi" tối ấm, màu chính vàng đồng, bàn cờ giữ chất liệu gỗ. */
+export const THEME: Theme = {
+  bg: '#161412',
+  surface: '#221E1A',
+  surfaceAlt: '#2D2823',
+  border: '#3A332C',
+  text: '#F4EFE8',
+  textMuted: '#A69C90',
+  primary: '#E8A93A',
+  primaryText: '#1C1306',
+  primarySoft: '#3B2E18',
+  accent: '#D9483B',
+  danger: '#F08A80',
   success: '#7FCB9B',
   shadow: '#000000',
-  ...boardLight,
+
   board: '#2C2219',
   boardLine: '#7A5F44',
   lastMove: '#5A4E22',
   winCell: '#2D5A38',
   x: '#79A6FF',
   o: '#FF7A88',
-  sqLight: '#D9C7A3',
-  sqDark: '#8A6A45',
+  sqLight: '#E6D5B3',
+  sqDark: '#A27B4F',
   sqSelected: 'rgba(127, 195, 174, 0.55)',
-  sqLastMove: 'rgba(230, 200, 60, 0.4)',
+  sqLastMove: 'rgba(230, 200, 60, 0.45)',
   sqCheck: 'rgba(255, 90, 100, 0.7)',
   moveHint: 'rgba(15, 12, 8, 0.35)',
   sqHint: 'rgba(110, 165, 255, 0.5)',
   hintArrow: 'rgba(80, 140, 255, 0.85)',
-  xqBoard: '#B8935C',
-  xqLine: '#3E2710',
-  wood: '#5E3D22',
-  woodLight: '#7E5532',
+  xqBoard: '#D9B47A',
+  xqLine: '#4A2E12',
+  wood: '#6B4426',
+  woodLight: '#93643A',
   woodGrain: '#2E1C0D',
   onWood: '#F6E7CC',
 };
@@ -142,7 +100,7 @@ export const DARK: Theme = {
 /** Bóng đổ của thẻ (Android dùng elevation). */
 export const cardShadow = (t: Theme, level: 1 | 2 | 3 = 1) => ({
   shadowColor: t.shadow,
-  shadowOpacity: t.dark ? 0.4 : 0.08 + level * 0.03,
+  shadowOpacity: 0.35,
   shadowRadius: 4 + level * 3,
   shadowOffset: { width: 0, height: level },
   elevation: level * 2,

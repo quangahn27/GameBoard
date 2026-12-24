@@ -15,7 +15,9 @@ export type IconName =
   | 'users'
   | 'clock'
   | 'book'
-  | 'trophy';
+  | 'trophy'
+  | 'settings'
+  | 'expand';
 
 export function Icon({ name, size = 22, color, strokeWidth = 2 }: { name: IconName; size?: number; color: string; strokeWidth?: number }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -93,6 +95,14 @@ export function Icon({ name, size = 22, color, strokeWidth = 2 }: { name: IconNa
           <Path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" {...p} />
         </>
       )}
+      {name === 'settings' && (
+        <>
+          <Path d="M4 7h9M17 7h3M4 17h3M11 17h9" {...p} />
+          <Circle cx={15} cy={7} r={2} {...p} />
+          <Circle cx={9} cy={17} r={2} {...p} />
+        </>
+      )}
+      {name === 'expand' && <Path d="M6 9l6 6 6-6" {...p} />}
     </Svg>
   );
 }

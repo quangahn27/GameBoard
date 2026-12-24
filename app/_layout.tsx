@@ -14,7 +14,7 @@ export default function RootLayout() {
         {/* Thoát ván phải qua nút quay lại (hỏi trước nếu đang chơi dở), không vuốt. */}
         <Stack.Screen name="[game]/play" options={{ gestureEnabled: false }} />
       </Stack>
-      <StatusBar style={t.dark ? 'light' : 'dark'} />
+      <StatusBar style="light" />
     </SafeAreaProvider>
   );
 }

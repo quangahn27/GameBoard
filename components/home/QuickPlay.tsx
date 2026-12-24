@@ -1,0 +1,61 @@
+// Thẻ "Chơi nhanh" đầu màn hình chính: game vừa chơi (mặc định cờ vua) với thiết lập đang chọn.
+// "Chơi ngay" vào thẳng ván, "Thiết lập" mở màn hình thiết lập của game đó.
+import { StyleSheet, Text, View } from 'react-native';
+
+import { GameArt } from '@/components/games/GameArt';
+import { Button } from '@/components/ui';
+import { FONT, RADIUS, SPACE, cardShadow } from '@/constants/theme';
+import { settingsSummary } from '@/constants/games';
+import { useTheme } from '@/hooks/useTheme';
+import type { GameInfo, GameSettings } from '@/types';
+
+export function QuickPlay({
+  game,
+  settings,
+  onPlay,
+  onSetup,
+}: {
+  game: GameInfo;
+  settings: GameSettings;
+  onPlay: () => void;
+  onSetup: () => void;
+}) {
+  const t = useTheme();
+  return (
+    <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }, cardShadow(t, 3)]}>
+      <GameArt id={game.id} iconSize={96} align="right" style={styles.art}>
+        <View style={styles.overlay}>
+          <Text style={[styles.kicker, { color: t.primary }]}>CHƠI NHANH</Text>
+          <Text style={styles.title} numberOfLines={1}>
+            {game.title}
+          </Text>
+          <View style={styles.tags}>
+            {settingsSummary(game, settings).map((p) => (
+              <View key={p} style={styles.tag}>
+                <Text style={styles.tagText}>{p}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      </GameArt>
+      <View style={styles.actions}>
+        <Button label="Chơi ngay" icon="play" variant="primary" onPress={onPlay} style={styles.play} />
+        <Button label="Thiết lập" icon="settings" onPress={onSetup} style={styles.setup} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderRadius: RADIUS.xl, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  art: { height: 156 },
+  overlay: { flex: 1, justifyContent: 'flex-end', padding: SPACE.lg, paddingRight: 140, gap: 2 },
+  kicker: { fontSize: FONT.caption, fontWeight: '800', letterSpacing: 1.5 },
+  title: { fontSize: FONT.h1, fontWeight: '800', color: '#FFFFFF' },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: SPACE.xs },
+  tag: { backgroundColor: 'rgba(0,0,0,0.32)', borderRadius: RADIUS.pill, paddingHorizontal: 10, paddingVertical: 3 },
+  tagText: { color: '#FFFFFF', fontSize: FONT.caption, fontWeight: '600' },
+  actions: { flexDirection: 'row', gap: SPACE.sm, padding: SPACE.md },
+  play: { flex: 2 },
+  setup: { flex: 1 },
+});

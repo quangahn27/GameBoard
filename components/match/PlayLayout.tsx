@@ -43,10 +43,14 @@ export function PlayLayout<Side extends string>({
 }) {
   const t = useTheme();
   const [area, setArea] = useState({ w: 0, h: 0 });
-  const [chrome, setChrome] = useState({ top: 0, bottom: 0 });
-  const grow = (k: 'top' | 'bottom', h: number) => setChrome((c) => (h > c[k] ? { ...c, [k]: h } : c));
+  // Chiều cao phần trên / dưới bàn, đo ở độ rộng `w`. Chỉ tăng (dòng trạng thái đổi số dòng không làm bàn co
+  // giãn), nhưng đo lại từ đầu khi độ rộng đổi: lần đo đầu lúc màn hình chưa có độ rộng (máy chậm) cho chữ
+  // xuống dòng từng chữ, chiều cao rất lớn, nếu giữ lại thì bàn cờ không bao giờ hiện.
+  const [chrome, setChrome] = useState({ w: 0, top: 0, bottom: 0 });
+  const grow = (k: 'top' | 'bottom', w: number, h: number) =>
+    setChrome((c) => (Math.abs(c.w - w) >= 1 ? { w, top: 0, bottom: 0, [k]: h } : h > c[k] ? { ...c, [k]: h } : c));
   const boardWidth =
-    area.h > 0 && chrome.top > 0 && chrome.bottom > 0
+    area.h > 0 && Math.abs(chrome.w - area.w) < 1 && chrome.top > 0 && chrome.bottom > 0
       ? Math.floor(
           Math.min(
             area.w - 2 * SPACE.md - 2 * BOARD_FRAME,
@@ -104,12 +108,12 @@ export function PlayLayout<Side extends string>({
       }
     >
       {/* Thanh hai bên, dòng trạng thái và bàn cờ đứng sát nhau, cả cụm nằm giữa chỗ trống. Cỡ bàn = chỗ trống trừ
-          phần trên / dưới bàn. Phần trên chỉ được tính tăng, để dòng trạng thái đổi số dòng không làm bàn co giãn. */}
+          phần trên / dưới bàn (xem `chrome`). */}
       <View
         style={styles.middle}
         onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       >
-        <View onLayout={(e) => grow('top', e.nativeEvent.layout.height)}>
+        <View onLayout={(e) => grow('top', e.nativeEvent.layout.width, e.nativeEvent.layout.height)}>
           {bar(m.sideOfB, m.nameB, m.score.b)}
           <StatusPill text={m.paused ? 'Tạm dừng' : status} highlight={!!m.result} sub={statusSub} />
         </View>
@@ -136,7 +140,7 @@ export function PlayLayout<Side extends string>({
           ) : null}
         </View>
 
-        <View onLayout={(e) => grow('bottom', e.nativeEvent.layout.height)}>{bar(m.sideOfA, m.nameA, m.score.a)}</View>
+        <View onLayout={(e) => grow('bottom', e.nativeEvent.layout.width, e.nativeEvent.layout.height)}>{bar(m.sideOfA, m.nameA, m.score.a)}</View>
       </View>
 
       <View style={styles.controls}>

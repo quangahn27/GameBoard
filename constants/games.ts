@@ -2,6 +2,7 @@
 // Component của từng game (biểu tượng, màn hình chơi) ở components/games/index.tsx.
 // Thêm game: viết engine trong libs/engines/<id>/, component trong components/games/<id>/, rồi thêm
 // một mục ở đây và một mục ở components/games/index.tsx.
+import { tcLabel } from '@/libs/match/clock';
 import type { GameId, GameInfo, GameSettings } from '@/types';
 
 const base = (firstSide: string, extra?: Partial<GameSettings>): GameSettings => ({
@@ -146,4 +147,16 @@ export const GROUPS: Array<{ id: GameInfo['group']; title: string; subtitle: str
 
 export function gameInfo(id: string): GameInfo | undefined {
   return GAMES.find((g) => g.id === (id as GameId));
+}
+
+const DIFFICULTY_LABEL = { easy: 'Dễ', medium: 'Vừa', hard: 'Khó' } as const;
+
+/** Tóm tắt thiết lập thành vài nhãn ngắn (thẻ "Chơi nhanh"): kiểu bàn, đối thủ và độ khó, bấm giờ. */
+export function settingsSummary(info: GameInfo, s: GameSettings): string[] {
+  const parts: string[] = [];
+  const mode = info.modes?.options.find((o) => o.value === (s.mode ?? info.modes!.options[0].value));
+  if (mode) parts.push(mode.label);
+  parts.push(s.opponent === 'ai' ? `Máy · ${DIFFICULTY_LABEL[s.difficulty]}` : '2 người');
+  parts.push(s.clock ? tcLabel(s.clock) : 'Không bấm giờ');
+  return parts;
 }

@@ -1,21 +1,26 @@
-// Màn hình chính: các game chia theo nhóm (cờ quốc tế, trò chơi dân gian).
+// Màn hình chính: thẻ "Chơi nhanh", rồi các game chia theo nhóm (cờ quốc tế, trò chơi dân gian).
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Screen } from '@/components/ui';
-import { GAMES, GROUPS } from '@/constants/games';
+import { GAMES, GROUPS, gameInfo } from '@/constants/games';
 import { FONT, SPACE } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { useGameSettings, useSettingsStore } from '@/store';
 import type { GameId } from '@/types';
 
 import { GameSection } from './GameSection';
 import { HomeHeader } from './HomeHeader';
+import { QuickPlay } from './QuickPlay';
 
-export function HomeScreen({ onOpen }: { onOpen: (id: GameId) => void }) {
+export function HomeScreen({ onOpen, onPlay }: { onOpen: (id: GameId) => void; onPlay: (id: GameId) => void }) {
   const t = useTheme();
+  const last = useSettingsStore((s) => s.lastGame);
+  const lastSettings = useGameSettings(last);
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content}>
         <HomeHeader count={GAMES.length} />
+        <QuickPlay game={gameInfo(last)!} settings={lastSettings} onPlay={() => onPlay(last)} onSetup={() => onOpen(last)} />
         {GROUPS.map((g) => (
           <GameSection
             key={g.id}

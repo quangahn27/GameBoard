@@ -1,6 +1,5 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 
-import { GAME_UI } from '@/components/games';
 import { SetupScreen } from '@/components/setup/SetupScreen';
 import { gameInfo } from '@/constants/games';
 import { useGameSettings, useSettingsStore } from '@/store';
@@ -16,7 +15,6 @@ export default function GameSetupRoute() {
   return (
     <SetupScreen
       game={info}
-      Icon={GAME_UI[id].Icon}
       settings={settings}
       onChange={(s) => setSettings(id, s)}
       onStart={() => router.push({ pathname: '/[game]/play', params: { game: id } })}

@@ -2,19 +2,21 @@
 
 ## 1. Phong cách
 
-- Sáng, hiện đại: nền kem nhạt `#F6F4F1`, thẻ trắng bo góc 16, bóng đổ nhẹ.
-- Một màu chính là đỏ son `#B3312A`. Màu này dùng cho nút chính, mục đang chọn và bên đang tới lượt.
-- Bàn cờ và biểu tượng game giữ chất liệu gỗ (`WoodPanel`, `BoardFrame`).
-- Bản tối theo cài đặt hệ thống (`hooks/useTheme.ts`).
-- Mọi màu, khoảng cách, bo góc và cỡ chữ lấy từ `constants/theme.ts` (`SPACE`, `RADIUS`, `FONT`, `TOUCH`, `cardShadow`). Không viết số trực tiếp trong component.
+Kiểu "phòng chơi" tối, tham khảo các app cờ phổ biến (Chess.com, Lichess, app cờ tướng):
+
+- Một bảng màu tối cố định (`THEME` trong `constants/theme.ts`), không đổi theo chế độ sáng / tối của máy. Nền than ấm `#161412`, thẻ `#221E1A`.
+- Màu chính vàng đồng `#E8A93A`: nút chính, mục đang chọn, bên đang tới lượt. Màu nhấn đỏ son `#D9483B`: logo.
+- Mỗi game có ảnh bìa riêng (`components/games/GameArt.tsx`): nền chuyển hai màu của game (`tint` trong `components/games/index.tsx`), lưới bàn cờ mờ và biểu tượng game. Ảnh bìa dùng ở thẻ game, thẻ "Chơi nhanh" và đầu màn hình thiết lập.
+- Bàn cờ giữ chất liệu gỗ (`WoodPanel`, `BoardFrame`).
+- Mọi màu, khoảng cách, bo góc và cỡ chữ lấy từ `constants/theme.ts` (`SPACE`, `RADIUS`, `FONT`, `TOUCH`, `cardShadow`). Component lấy màu qua `useTheme()`. Không viết số trực tiếp trong component, trừ chữ trắng đè lên ảnh bìa.
 - Vùng chạm tối thiểu là 48dp (`TOUCH`).
 
 ## 2. Màn hình
 
 | Đường dẫn | File | Nội dung |
 | --- | --- | --- |
-| `/` | `app/index.tsx` → `components/home/HomeScreen` | Tên app và hai nhóm game: Cờ quốc tế, Trò chơi dân gian. Mỗi nhóm là lưới thẻ 2 cột. |
-| `/[game]` | `app/[game]/index.tsx` → `components/setup/SetupScreen` | Thiết lập ván gồm các thẻ: kiểu bàn (nếu có), đối thủ, máy (độ khó, quân cầm ván đầu), bấm giờ, luật chơi. Nút "Bắt đầu" ghim ở đáy. |
+| `/` | `app/index.tsx` → `components/home/HomeScreen` | Logo và tên app; thẻ "Chơi nhanh" (game vừa chơi, mặc định cờ vua, với thiết lập đang chọn: "Chơi ngay" vào thẳng ván, "Thiết lập" mở màn thiết lập); hai nhóm game Cờ quốc tế, Trò chơi dân gian, mỗi nhóm là lưới thẻ 2 cột có ảnh bìa. |
+| `/[game]` | `app/[game]/index.tsx` → `components/setup/SetupScreen` | Ảnh bìa game, rồi một bảng thiết lập: kiểu bàn (nếu có), đối thủ, độ khó và quân cầm ván đầu (khi chơi với máy), bấm giờ (một hàng nút: Tắt, các mức có sẵn, Tùy chỉnh). Luật chơi thu gọn, bấm để mở. Nút "Bắt đầu" ghim ở đáy. |
 | `/[game]/play` | `app/[game]/play.tsx` → `components/games/<id>/*Play` | Màn hình chơi, dựng bằng `PlayLayout`. Không vuốt để thoát: thoát ván phải qua nút quay lại, và app hỏi lại nếu ván đang chơi dở. |
 
 Màn hình chơi (`components/match/PlayLayout.tsx`), từ trên xuống:
@@ -33,22 +35,23 @@ Cấu trúc theo app thật (theone_app): expo-router, alias `@/`, zustand. App 
 ```
 app/                      Định tuyến (expo-router): _layout, index, [game]/index, [game]/play
 components/
-  ui/                     Component cơ bản: Button, Card, Chip, Header, Icon, Screen, Segmented, WoodPanel
-  home/                   Màn hình chính: HomeScreen, HomeHeader, GameSection, GameCard
-  setup/                  Thiết lập ván: SetupScreen, OpponentPicker, ClockSetting, NumberField
+  ui/                     Component cơ bản: Button, Chip, Header, Icon, Screen, Segmented, WoodPanel
+  home/                   Màn hình chính: HomeScreen, HomeHeader, QuickPlay, GameSection, GameCard
+  setup/                  Thiết lập ván: SetupScreen, Field, ClockSetting, NumberField, RulesPanel
   match/                  Phần chung màn hình chơi: PlayLayout, PlayerBar, ClockFace, StatusPill,
                           BoardFrame, CountIcon, HintArrow
   games/<id>/             Bàn cờ (*Board), màn hình chơi (*Play), hình quân (pieceSvgs)
-  games/index.tsx         id → biểu tượng và màn hình chơi
+  games/index.tsx         id → biểu tượng, màu ảnh bìa và màn hình chơi
+  games/GameArt.tsx       Ảnh bìa game
 constants/
-  theme.ts                Màu sáng/tối, SPACE, RADIUS, FONT
+  theme.ts                Bảng màu (THEME), SPACE, RADIUS, FONT
   games.ts                Danh mục game (dữ liệu thuần): tên, nhóm, mặc định, lựa chọn, luật tóm tắt
 hooks/                    useMatch (logic chung của ván), useTheme, useBackHandler, useFlipAnim
 libs/
   engines/<id>/           Luật và AI từng game (thuần TypeScript, chạy được trong worklet và Node)
   match/                  clock.ts, session.ts: logic thuần của đồng hồ và phiên chơi
   aiWorker.ts             Chạy AI ở luồng riêng
-store/settingsStore.ts    Thiết lập đang chọn của từng game, chỉ giữ trong bộ nhớ
+store/settingsStore.ts    Thiết lập đang chọn của từng game và game vừa chơi, chỉ giữ trong bộ nhớ
 types/index.ts            GameId, GameInfo, GameSettings, PlayProps
 ```
 
@@ -59,6 +62,6 @@ Quy ước:
 - **Thêm một game:**
   1. Viết engine trong `libs/engines/<id>/`.
   2. Viết `*Board` và `*Play` trong `components/games/<id>/`.
-  3. Thêm một mục vào `constants/games.ts` và một mục vào `components/games/index.tsx`.
+  3. Thêm một mục vào `constants/games.ts` và một mục vào `components/games/index.tsx` (biểu tượng, hai màu ảnh bìa, màn hình chơi).
 
   Màn hình thiết lập và menu tự có game mới.
