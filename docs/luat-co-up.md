@@ -43,7 +43,7 @@ Cờ úp (cờ tướng úp) là biến thể của cờ tướng. Mọi luật 
 
 - Thứ tự xáo trộn chốt **ngay từ đầu ván** (dùng một hạt ngẫu nhiên lưu trong state của ván). Như vậy bấm Đi lại rồi đi lại nước đó thì vẫn lật ra đúng quân cũ, không lợi dụng Đi lại để "quay số" được.
 - Mỗi ván mới xáo trộn lại.
-- Đi lại vẫn cho người chơi **biết trước** quân úp: lật thử (hoặc ăn thử quân úp của đối phương), xem quân lật ra rồi bấm Đi lại. App hiện chấp nhận điều này vì Đi lại là tính năng tập chơi, giống như ở cờ tướng đi lại cũng cho biết trước nước máy sẽ đáp. Máy thì không bao giờ biết quân úp.
+- Đi lại vẫn cho người chơi **biết trước** quân úp: lật thử (hoặc ăn thử quân úp của đối phương), xem quân lật ra rồi bấm Đi lại. Đã chốt giữ nguyên (không chặn Đi lại qua nước lật quân), vì Đi lại là tính năng tập chơi, giống như ở cờ tướng đi lại cũng cho biết trước nước máy sẽ đáp. Máy thì không bao giờ biết quân úp.
 
 ## 6. Kết thúc ván
 
