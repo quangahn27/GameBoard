@@ -13,6 +13,8 @@ import { XiangqiPiece } from './xiangqi/XiangqiBoard';
 import { OMark, XMark } from './caro/pieces';
 import { OAnQuanGame } from './oanquan/OAnQuanGame';
 import { OAnQuanIcon } from './oanquan/OAnQuanBoard';
+import { CoGanhGame } from './coganh/CoGanhGame';
+import { CoGanhIcon } from './coganh/CoGanhBoard';
 import { useTheme } from '../ui/theme';
 
 export interface GameProps {
@@ -70,5 +72,12 @@ export const GAMES: GameDefinition[] = [
     subtitle: 'Trò chơi dân gian: rải quân, ăn quan',
     Icon: OAnQuanIcon,
     Component: OAnQuanGame,
+  },
+  {
+    id: 'coganh',
+    title: 'Cờ gánh',
+    subtitle: 'Cờ dân gian: gánh và vây quân',
+    Icon: CoGanhIcon,
+    Component: CoGanhGame,
   },
 ];

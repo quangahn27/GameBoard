@@ -83,9 +83,10 @@ Sau mỗi nước đi, xét theo thứ tự:
 ## 8. AI
 
 - Bàn nhỏ (25 điểm, tối đa khoảng 30 nước mỗi lượt), dùng **alpha-beta** sâu dần, xếp các nước gánh lên trước, có bảng chuyển vị (Zobrist) để sắp nước như cờ vua.
-- Hàm đánh giá: chênh lệch số quân × 100 + chênh lệch số nước đi được (độ cơ động) × 5 − số quân của mình có thể bị gánh ngay ở lượt sau × 30.
+- Cuối mỗi nhánh tìm thêm các nước gánh (tối đa 6 nước), để không đánh giá giữa lúc hai bên đang gánh qua lại.
+- Hàm đánh giá: chênh lệch số quân × 100 + chênh lệch số nước đi được (độ cơ động) × 5 − số quân của mình đối phương có thể gánh ngay ở lượt sau (lấy nước gánh được nhiều nhất) × 30.
 - Lặp thế cờ trong lúc tìm thì tính là hòa.
-- Độ khó: Dễ sâu 1, nhiễu lớn. Trung bình sâu 3. Khó không giới hạn độ sâu, 1,5 giây.
+- Độ khó: Dễ sâu 1, nhiễu lớn. Trung bình sâu 3. Khó không giới hạn độ sâu, 1,5 giây (trên máy tính đạt khoảng 9 nước).
 
 ## 9. Kiểm thử
 
@@ -93,5 +94,7 @@ Sau mỗi nước đi, xét theo thứ tự:
 - Gánh 1 đường, gánh 2 đường cùng lúc, gánh chéo (chỉ ở điểm chẵn), không gánh khi chỉ có 1 quân đối phương kề bên.
 - Đi vào giữa hai quân đối phương: không bị kẹp.
 - Vây: đối phương hết nước thì đổi hết màu và kết thúc ván.
-- Tổng quân luôn là 16 sau mọi nước đi trong 1 000 ván ngẫu nhiên.
+- Tổng quân luôn là 16 sau mọi nước đi trong 1 000 ván ngẫu nhiên (400 nước đầu mỗi ván); đi lại khôi phục đúng thế cờ.
+- Ván đi ngẫu nhiên luôn kết thúc. Đi ngẫu nhiên thì quân đổi màu qua lại liên tục nên ván rất dài (trung vị khoảng 1 250 nước); ván giữa người hoặc máy ngắn hơn nhiều.
 - Lặp 3 lần và 60 nước không đổi màu thì hòa.
+- AI gánh hết quân / vây khi có thể; AI Khó thắng AI Dễ.
