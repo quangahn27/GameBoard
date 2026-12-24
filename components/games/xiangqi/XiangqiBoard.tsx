@@ -1,9 +1,9 @@
 import React, { memo } from 'react';
-import { Animated, Easing, Pressable, Text, View, type GestureResponderEvent } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import { SvgXml } from 'react-native-svg';
 
-import { type Side, HIDDEN, fileOf, rankOf } from '@/libs/engines/xiangqi/engine';
+import { type Side, HIDDEN, PIECE_NAME, fileOf, rankOf } from '@/libs/engines/xiangqi/engine';
 import { XIANGQI_SVGS } from './pieceSvgs';
 import { UP_SVGS } from '@/components/games/coup/pieceSvgs';
 import { HintArrow } from '@/components/match/HintArrow';
@@ -164,6 +164,12 @@ export const XiangqiBoard = memo(function XiangqiBoard(props: Props) {
     pieces.push(
       <View key={i} pointerEvents="none" style={box}>
         <XiangqiPiece code={pieceCode(pc)} size={size} />
+        {/* Cờ úp: quân úp ghi mờ tên quân ở vị trí xuất phát, là cách nó đi (docs/luat-co-up.md mục 2). */}
+        {pc & HIDDEN ? (
+          <Text style={[styles.role, { fontSize: Math.round(size * 0.27), lineHeight: size, width: size }]}>
+            {PIECE_NAME[pc & 7]}
+          </Text>
+        ) : null}
       </View>,
     );
   }
@@ -212,4 +218,20 @@ export const XiangqiBoard = memo(function XiangqiBoard(props: Props) {
       />
     </View>
   );
+});
+
+const styles = StyleSheet.create({
+  role: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    fontWeight: '800',
+    color: '#FFF3DC',
+    opacity: 0.9,
+    textShadowColor: 'rgba(0,0,0,0.6)',
+    textShadowRadius: 2,
+    textShadowOffset: { width: 0, height: 1 },
+  },
 });

@@ -58,7 +58,7 @@ Vì vậy chỉ tự động hòa khi cả hai bên chỉ còn Tướng; hết g
 ## 7. Giao diện
 
 - Dùng lại bàn cờ tướng và bộ quân trong `assets/pieces/xiangqi/` cho quân đã lật.
-- Quân úp dùng `assets/pieces/co-up/rBack.svg` (viền đỏ) và `bBack.svg` (viền đen), mặt lưng không có chữ.
+- Quân úp dùng `assets/pieces/co-up/rBack.svg` (viền đỏ) và `bBack.svg` (viền đen). Trên mặt lưng ghi mờ tên quân ở vị trí xuất phát (Xe, Mã, Tượng, Sĩ, Pháo, Tốt), tức là cách quân úp đó đi. Tên này không cho biết quân thật.
 - Lật quân có hoạt ảnh lật (khoảng 300 ms).
 - Khay quân bị ăn của mỗi bên hiện ở cạnh bàn.
 - Ký hiệu nước đi giống cờ tướng (dấu `.` `/` `-` như [luat-co-tuong.md](luat-co-tuong.md) mục 8). Quân úp ghi theo quân ở vị trí xuất phát, thêm "Úp" và tên quân lật ra, ví dụ "Đỏ Úp X1.1 → Pháo". Ăn quân úp thì thêm tên quân bị ăn: "Đen Úp P8.7 → Pháo, ăn Sĩ".
@@ -68,6 +68,11 @@ Cách làm trong app:
 - Dùng chung `XiangqiBoard` với cờ tướng. Quân có bit `HIDDEN` vẽ bằng mặt lưng. Prop `flip` chạy hoạt ảnh lật 300 ms ở ô đến: thu bề ngang về 0 với mặt lưng, rồi mở ra mặt quân.
 - Hai khay quân bị ăn nằm trên và dưới bàn, trong khung gỗ. Khay của mỗi bên nằm phía bên đó, chứa quân bên đó đã ăn, xếp Xe, Pháo, Mã, Tượng, Sĩ, Tốt.
 - Đầu ván, dòng phụ nhắc "Quân úp đi như quân cờ tướng ở vị trí đó".
+- Chọn một quân thì dòng phụ giải thích quân đó:
+  - Quân úp có nước đi: "Quân úp ở vị trí Mã: đi như Mã, 2 nước". Quân đã lật: "Pháo: 9 nước đi".
+  - Không có nước nào, kể cả nước chưa xét chiếu: "… chưa có đường đi".
+  - Có nước nhưng đều không hợp lệ, khi đang bị chiếu: "Đang bị chiếu: … không đỡ được chiếu".
+  - Có nước nhưng đều không hợp lệ, khi không bị chiếu: "… bị ghim: đi thì Tướng bị chiếu" (gồm cả lộ mặt Tướng).
 - Máy chờ 350 ms sau nước của người chơi, để hoạt ảnh lật xong rồi mới đi.
 
 ## 8. AI

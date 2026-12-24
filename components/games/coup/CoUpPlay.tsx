@@ -8,6 +8,7 @@ import {
   ADVISOR,
   CANNON,
   ELEPHANT,
+  HIDDEN,
   KING,
   KNIGHT,
   PAWN,
@@ -162,6 +163,21 @@ export function CoUpPlay({ settings, onBack }: { settings: Settings; onBack: () 
     return map;
   }, [legal, sel, pos, version]);
 
+  /** Giải thích quân đang chọn (dòng phụ): quân úp đi như quân gì, hoặc vì sao quân không đi được. */
+  const selNote = useMemo(() => {
+    if (sel === null) return null;
+    const pc = pos.b[sel];
+    const name = PIECE_NAME[pc & 7];
+    const label = pc & HIDDEN ? `Quân úp ở vị trí ${name}` : name;
+    if (targets.size) return pc & HIDDEN ? `${label}: đi như ${name}, ${targets.size} nước` : `${label}: ${targets.size} nước đi`;
+    const pseudo: number[] = [];
+    pos.generate(pseudo);
+    if (!pseudo.some((mv) => moveFrom(mv) === sel)) return `${label} chưa có đường đi`;
+    return pos.inCheck()
+      ? `Đang bị chiếu: ${label.toLowerCase()} không đỡ được chiếu`
+      : `${label} bị ghim: đi thì Tướng bị chiếu`;
+  }, [sel, pos, targets, version]);
+
   const onSquare = useCallback(
     (i: number) => {
       if (!canMove) return;
@@ -210,6 +226,7 @@ export function CoUpPlay({ settings, onBack }: { settings: Settings; onBack: () 
     const eaten = moveCaptureReveal(last.move);
     sub = `Nước vừa đi: ${SIDE_NAME[lastBy]} ${last.text}${eaten ? `, ăn ${PIECE_NAME[eaten]}` : ''}`;
   }
+  if (selNote) sub = selNote;
   const orientation: Side = m.vsAI ? m.sideOfA : 'r';
   const kingSquare = pos.kings[pos.side ? 1 : 0];
   /** Quân bên `side` đã ăn được (quân của đối phương). */
