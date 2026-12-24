@@ -69,6 +69,7 @@ test('có các file engine/AI được đánh dấu worklet', () => {
     'src/games/caro/ai.ts',
     'src/games/caro/engine.ts',
     'src/games/chess/search.ts',
+    'src/games/oanquan/engine.ts',
     'src/games/xiangqi/engine.ts',
   ]);
 });

@@ -57,6 +57,11 @@ export interface MatchConfig<Side extends string, R extends { kind: string }, H 
   /** Thời gian chờ trước khi máy đi (ms), để giao diện kịp vẽ "Máy đang nghĩ…". */
   aiDelayMs: number;
   /**
+   * true: máy chưa được bắt đầu nghĩ (ví dụ giao diện đang chạy hoạt ảnh nước vừa đi). Máy bắt đầu
+   * khi giá trị trở lại false.
+   */
+  aiBlocked?: boolean;
+  /**
    * Điểm thế cờ theo góc nhìn bên tới lượt, để máy quyết định nhận hòa.
    * Không có thì không đề nghị hòa được khi chơi với máy.
    */
@@ -177,8 +182,10 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
     if (!c0 || !tc) return;
     const now = performance.now();
     let c = stopClock(c0, now);
-    if (moveCount === prev + 1 && c0.running !== null) {
-      const mover = cfgRef.current.moverOf(moveCount - 1);
+    // Bên vừa đi là bên đang chạy đồng hồ. Một lượt có thể thêm nhiều nước một lúc (ví dụ cờ lật tự
+    // thêm nước bỏ lượt của đối phương), nên không tính bên vừa đi theo moverOf.
+    if (moveCount > prev && c0.running !== null) {
+      const mover = c0.running as Side;
       if (c.remaining[mover] <= 0) {
         // Đã hết giờ trước khi đi xong nước này.
         setClock(c);
@@ -222,8 +229,9 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
   const resume = () => setPaused(false);
 
   // Máy đi. Hàm aiMove mới nhất được gọi qua ref, nên game không cần bọc nó trong useCallback.
+  const aiBlocked = cfg.aiBlocked ?? false;
   useEffect(() => {
-    if (!thinking) return;
+    if (!thinking || aiBlocked) return;
     let cancelled = false;
     const id = setTimeout(() => {
       const c = clockRef.current;
@@ -240,7 +248,7 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
       cancelled = true;
       clearTimeout(id);
     };
-  }, [thinking, moveCount, gameNo, cfg.aiDelayMs]);
+  }, [thinking, aiBlocked, moveCount, gameNo, cfg.aiDelayMs]);
 
   // Số nước hiện tại, để bỏ kết quả đánh giá hòa nếu ván đã đổi trong lúc máy đang tính.
   const moveCountRef = useRef(moveCount);

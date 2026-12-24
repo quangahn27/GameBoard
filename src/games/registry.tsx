@@ -11,6 +11,8 @@ import { PieceIcon } from './chess/ChessBoard';
 import { XiangqiGame } from './xiangqi/XiangqiGame';
 import { XiangqiPiece } from './xiangqi/XiangqiBoard';
 import { OMark, XMark } from './caro/pieces';
+import { OAnQuanGame } from './oanquan/OAnQuanGame';
+import { OAnQuanIcon } from './oanquan/OAnQuanBoard';
 import { useTheme } from '../ui/theme';
 
 export interface GameProps {
@@ -61,5 +63,12 @@ export const GAMES: GameDefinition[] = [
     subtitle: 'Chơi với máy hoặc 2 người',
     Icon: ({ size }) => <XiangqiPiece code="rK" size={size} />,
     Component: XiangqiGame,
+  },
+  {
+    id: 'oanquan',
+    title: 'Ô ăn quan',
+    subtitle: 'Trò chơi dân gian: rải quân, ăn quan',
+    Icon: OAnQuanIcon,
+    Component: OAnQuanGame,
   },
 ];

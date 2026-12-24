@@ -17,7 +17,7 @@ export function MenuScreen({ onOpen }: { onOpen: (game: GameDefinition) => void 
               <View style={[styles.ornamentDot, { borderColor: t.onWood }]} />
               <View style={[styles.ornamentLine, { backgroundColor: t.onWood }]} />
             </View>
-            <Text style={[styles.bannerSub, { color: t.onWood }]}>Cờ caro · Cờ vua · Cờ tướng</Text>
+            <Text style={[styles.bannerSub, { color: t.onWood }]}>Cờ quốc tế · Trò chơi dân gian</Text>
           </View>
         </WoodPanel>
 
