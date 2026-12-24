@@ -28,7 +28,7 @@ export function ClockSetting({ value, onChange }: { value: TimeControl | null; o
           value={value !== null}
           onValueChange={(on) => onChange(on ? last : null)}
           trackColor={{ true: t.primary, false: t.border }}
-          thumbColor={t.surface}
+          thumbColor={t.dark ? t.text : t.surface}
           accessibilityLabel="Bấm giờ"
         />
       }

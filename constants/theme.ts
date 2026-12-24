@@ -118,7 +118,7 @@ export const DARK: Theme = {
   shadow: '#000000',
   ...boardLight,
   board: '#2C2219',
-  boardLine: '#544130',
+  boardLine: '#7A5F44',
   lastMove: '#5A4E22',
   winCell: '#2D5A38',
   x: '#79A6FF',
