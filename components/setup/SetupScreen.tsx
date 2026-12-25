@@ -1,6 +1,6 @@
-// Màn hình thiết lập ván, dùng chung cho mọi game: ảnh bìa game, bảng thiết lập (kiểu bàn, đối thủ, độ khó,
-// quân cầm ở ván đầu, bấm giờ), luật chơi thu gọn và nút "Bắt đầu" ghim ở đáy. Nội dung lấy từ danh mục game
-// (constants/games.ts).
+// Màn hình thiết lập ván, dùng chung cho mọi game: ảnh bìa game, bảng thiết lập (kiểu bàn, lựa chọn riêng của
+// game, đối thủ, độ khó, quân cầm ở ván đầu, bấm giờ), luật chơi thu gọn và nút "Bắt đầu" ghim ở đáy. Nội dung
+// lấy từ danh mục game (constants/games.ts).
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -56,18 +56,24 @@ export function SetupScreen({
 
         <View style={[styles.panel, { backgroundColor: t.surface, borderColor: t.border }]}>
           {game.modes ? (
-            <>
-              <Field label={game.modes.label}>
-                <Segmented
-                  label={game.modes.label}
-                  options={game.modes.options}
-                  value={settings.mode ?? game.modes.options[0].value}
-                  onChange={(mode) => set('mode', mode)}
-                />
-              </Field>
-              {divider}
-            </>
+            <Field label={game.modes.label}>
+              <Segmented
+                label={game.modes.label}
+                options={game.modes.options}
+                value={settings.mode ?? game.modes.options[0].value}
+                onChange={(mode) => set('mode', mode)}
+              />
+            </Field>
           ) : null}
+          {game.choices?.map((c) => {
+            const current = c.options.find((o) => o.value === settings[c.key]) ?? c.options[0];
+            return (
+              <Field key={c.key} label={c.label} note={current.note}>
+                <Segmented label={c.label} options={c.options} value={current.value} onChange={(v) => set(c.key, v)} />
+              </Field>
+            );
+          })}
+          {game.modes || game.choices ? divider : null}
 
           <Field label="Đối thủ">
             <Segmented label="Đối thủ" options={OPPONENTS} value={settings.opponent} onChange={(v) => set('opponent', v)} />

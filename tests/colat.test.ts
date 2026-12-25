@@ -1,4 +1,5 @@
-// Test luật và AI cờ lật (libs/engines/colat/engine.ts), theo docs/luat-co-lat.md mục 6.
+// Test luật và AI cờ lật, luật chuẩn bàn 8×8 (libs/engines/colat/engine.ts), theo docs/luat-co-lat.md mục 6.
+// Bàn 10×10, 12×12 và luật đặt tự do: tests/colat-variants.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -6,7 +7,7 @@ import {
   BLACK,
   EMPTY,
   Position,
-  SQUARES,
+  STANDARD,
   WHITE,
   analyse,
   chooseMove,
@@ -16,15 +17,18 @@ import {
   resultOf,
   sq,
   squareName,
+  squaresOf,
 } from '../libs/engines/colat/engine.ts';
+
+const SQUARES = squaresOf(8);
 
 /** Dựng thế cờ từ 8 hàng (hàng "1" ở trên cùng): 'x' đen, 'o' trắng, '.' trống. */
 function board(rows: string[], side = BLACK): Position {
-  const b = initialBoard();
+  const b = initialBoard(8);
   rows.forEach((row, r) => {
     for (let c = 0; c < 8; c++) b[sq(r, c)] = row[c] === 'x' ? BLACK : row[c] === 'o' ? WHITE : EMPTY;
   });
-  return new Position(b, side);
+  return new Position(STANDARD, b, side);
 }
 
 const names = (moves: number[]) => moves.map(squareName).sort();
@@ -266,7 +270,7 @@ test('ván ngẫu nhiên có bỏ lượt: dựng lại từ danh sách nước 
       moves.push(s);
       if (p.last()!.passed) passes++;
     }
-    const q = positionFromMoves(moves);
+    const q = positionFromMoves(STANDARD, moves);
     assert.deepEqual(q.b, p.b);
     assert.equal(q.side, p.side);
     assert.equal(q.hash, p.hash);

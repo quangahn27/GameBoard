@@ -89,15 +89,51 @@ export const GAMES: GameInfo[] = [
   {
     id: 'colat',
     title: 'Cờ lật',
-    subtitle: 'Kẹp và lật quân, bàn 8×8',
+    subtitle: 'Kẹp và lật quân, 8×8 đến 12×12',
     group: 'intl',
-    defaults: base('black'),
+    defaults: base('black', { mode: '8x8', variant: 'standard', showMoves: 'on' }),
     sides: [
       { value: 'black', label: 'Đen (đi trước)' },
       { value: 'white', label: 'Trắng (đi sau)' },
     ],
-    rules: () =>
-      'Mỗi lượt đặt 1 quân vào ô trống sao cho kẹp được ít nhất một dãy quân đối phương (ngang, dọc hoặc chéo) giữa quân vừa đặt và một quân của mình. Mọi quân bị kẹp ở mọi hướng đều bị lật sang màu mình. Không có ô nào đặt được thì bỏ lượt. Khi cả hai bên đều hết nước, bên nhiều quân hơn thắng. Đen đi trước; hai bên đổi màu sau mỗi ván.',
+    modes: {
+      label: 'Bàn cờ',
+      options: [
+        { value: '8x8', label: '8×8' },
+        { value: '10x10', label: '10×10' },
+        { value: '12x12', label: '12×12' },
+      ],
+    },
+    choices: [
+      {
+        key: 'variant',
+        label: 'Cách đặt quân',
+        options: [
+          { value: 'standard', label: 'Luật chuẩn', note: 'Chỉ đặt được vào ô kẹp được quân đối phương.' },
+          {
+            value: 'free',
+            label: 'Đặt tự do',
+            tag: 'tự do',
+            note: 'Đặt được vào mọi ô trống cạnh một quân bất kỳ. Kẹp được thì lật, không thì chỉ thêm quân.',
+          },
+        ],
+      },
+      {
+        key: 'showMoves',
+        label: 'Ô đặt được',
+        options: [
+          { value: 'on', label: 'Hiện chấm' },
+          { value: 'off', label: 'Ẩn chấm', note: 'Bạn tự tìm ô. Chạm ô không đặt được thì app báo lý do.' },
+        ],
+      },
+    ],
+    rules: (s) => {
+      const place =
+        s.variant === 'free'
+          ? `Luật riêng của app: mỗi lượt đặt 1 quân vào một ô trống bất kỳ nằm cạnh (ngang, dọc hoặc chéo) một quân đã có trên bàn. Dãy quân đối phương bị kẹp giữa quân vừa đặt và một quân của mình, ở mọi hướng, đều bị lật sang màu mình; không kẹp được thì chỉ thêm 1 quân.${s.showMoves === 'off' ? '' : ' Chấm là ô lật được quân, vòng nhỏ là ô chỉ thêm quân.'} Không có bỏ lượt. Khi kín bàn, bên nhiều quân hơn thắng.`
+          : 'Mỗi lượt đặt 1 quân vào ô trống sao cho kẹp được ít nhất một dãy quân đối phương (ngang, dọc hoặc chéo) giữa quân vừa đặt và một quân của mình. Mọi quân bị kẹp ở mọi hướng đều bị lật sang màu mình. Không có ô nào đặt được thì bỏ lượt. Khi cả hai bên đều hết nước, bên nhiều quân hơn thắng.';
+      return `Bàn ${(s.mode ?? '8x8').replace('x', '×')}. ${place} Đen đi trước; hai bên đổi màu sau mỗi ván.`;
+    },
   },
   {
     id: 'oanquan',
@@ -151,11 +187,13 @@ export function gameInfo(id: string): GameInfo | undefined {
 
 const DIFFICULTY_LABEL = { easy: 'Dễ', medium: 'Vừa', hard: 'Khó' } as const;
 
-/** Tóm tắt thiết lập thành vài nhãn ngắn (thẻ "Chơi nhanh"): kiểu bàn, đối thủ và độ khó, bấm giờ. */
+/** Tóm tắt thiết lập thành vài nhãn ngắn (thẻ "Chơi nhanh"): kiểu bàn và luật, đối thủ và độ khó, bấm giờ. */
 export function settingsSummary(info: GameInfo, s: GameSettings): string[] {
   const parts: string[] = [];
   const mode = info.modes?.options.find((o) => o.value === (s.mode ?? info.modes!.options[0].value));
-  if (mode) parts.push(mode.label);
+  const tags = (info.choices ?? []).flatMap((c) => c.options.find((o) => o.value === s[c.key])?.tag ?? []);
+  const board = [...(mode ? [mode.label] : []), ...tags].join(' · ');
+  if (board) parts.push(board);
   parts.push(s.opponent === 'ai' ? `Máy · ${DIFFICULTY_LABEL[s.difficulty]}` : '2 người');
   parts.push(s.clock ? tcLabel(s.clock) : 'Không bấm giờ');
   return parts;

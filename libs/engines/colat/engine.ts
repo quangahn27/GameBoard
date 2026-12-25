@@ -1,5 +1,6 @@
 'worklet';
-// Cờ lật: luật (đặt quân, lật, bỏ lượt, đếm quân) + AI. Xem docs/luat-co-lat.md.
+// Cờ lật: luật (đặt quân, lật, bỏ lượt, đếm quân) + AI, cho bàn 8×8 / 10×10 / 12×12, luật chuẩn hoặc đặt
+// tự do. Xem docs/luat-co-lat.md.
 // Code thuần, không phụ thuộc React. File có chỉ thị 'worklet' (chạy được ở luồng AI): hàm/hằng cấp
 // module phải khai báo trước khi dùng (tests/worklet-order.test.ts).
 
@@ -7,34 +8,100 @@
 export type Side = 'black' | 'white';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type Rng = () => number;
+export type BoardSize = 8 | 10 | 12;
 
-/** Giá trị một ô của bàn 10×10 có viền: 0 trống, 1 đen, 2 trắng, 3 viền. Màu đối phương của `c` là `3 - c`. */
+/** Kiểu ván: cạnh bàn (mục 1) và luật đặt quân (mục 2). */
+export interface LatConfig {
+  size: BoardSize;
+  /** Đặt tự do: đặt được vào mọi ô trống cạnh một quân bất kỳ, không bắt buộc kẹp được quân. */
+  free: boolean;
+}
+export const STANDARD: LatConfig = { size: 8, free: false };
+
+/** Giá trị một ô của bàn có viền: 0 trống, 1 đen, 2 trắng, 3 viền. Màu đối phương của `c` là `3 - c`. */
 export const EMPTY = 0;
 export const BLACK = 1;
 export const WHITE = 2;
 const WALL = 3;
 
-/** Ô ở hàng `row` (0 là hàng "1" trên cùng) và cột `col` (0 là cột "a"), trong mảng 10×10 có viền. */
-export const sq = (row: number, col: number) => (row + 1) * 10 + col + 1;
-export const rowOf = (s: number) => ((s / 10) | 0) - 1;
-export const colOf = (s: number) => (s % 10) - 1;
+/** Cạnh mảng bàn: bàn lớn nhất 12 ô cộng viền hai bên. Mọi cỡ bàn dùng chung, nên mã ô không phụ thuộc cỡ bàn. */
+const STRIDE = 14;
+const CELLS = STRIDE * STRIDE;
+
+/** Ô ở hàng `row` (0 là hàng "1" trên cùng) và cột `col` (0 là cột "a"), trong mảng có viền. */
+export const sq = (row: number, col: number) => (row + 1) * STRIDE + col + 1;
+export const rowOf = (s: number) => ((s / STRIDE) | 0) - 1;
+export const colOf = (s: number) => (s % STRIDE) - 1;
 /** Tên ô, ví dụ "d3" (mục 1). */
-export const squareName = (s: number) => 'abcdefgh'[colOf(s)] + (rowOf(s) + 1);
+export const squareName = (s: number) => 'abcdefghijkl'[colOf(s)] + (rowOf(s) + 1);
 
 export const sideOf = (color: number): Side => (color === BLACK ? 'black' : 'white');
 export const colorOf = (s: Side) => (s === 'black' ? BLACK : WHITE);
 export const otherSide = (s: Side): Side => (s === 'black' ? 'white' : 'black');
 
-/** 8 hướng trên mảng 10×10. */
-const DIRS = [-11, -10, -9, -1, 1, 9, 10, 11];
+/** 8 hướng trên mảng bàn. */
+const DIRS = [-STRIDE - 1, -STRIDE, -STRIDE + 1, -1, 1, STRIDE - 1, STRIDE, STRIDE + 1];
 
-function buildSquares(): number[] {
-  const out: number[] = [];
-  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) out.push(sq(r, c));
-  return out;
+/**
+ * Giá trị vị trí của một ô (AI, mục 5) theo khoảng cách tới hai mép gần nhất, từ 3 trở lên thì như nhau: góc
+ * rất tốt, ô C và ô X kề góc trống thì xấu.
+ */
+const INSET_WEIGHTS = [
+  [100, -20, 10, 5],
+  [-20, -50, -2, -2],
+  [10, -2, 1, 1],
+  [5, -2, 1, 0],
+];
+
+/** Phần phụ thuộc cỡ bàn, tính sẵn một lần cho mỗi cỡ. */
+interface Geometry {
+  n: number;
+  /** Các ô của bàn, theo hàng từ trên xuống. */
+  squares: number[];
+  /** Giá trị vị trí của từng ô. */
+  weights: Int32Array;
+  /** Mỗi góc kèm 3 ô kề (ô C, ô C, ô X): góc đã có quân thì các ô kề không còn bị trừ điểm. */
+  corners: number[][];
+  /** Từ mỗi góc, 2 hướng dọc theo mép bàn. */
+  edgeRuns: number[][];
 }
-/** 64 ô của bàn, theo hàng từ trên xuống. */
-export const SQUARES: number[] = buildSquares();
+
+function buildGeometry(n: number): Geometry {
+  const m = n - 1;
+  const squares: number[] = [];
+  const weights = new Int32Array(CELLS);
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const s = sq(r, c);
+      squares.push(s);
+      weights[s] = INSET_WEIGHTS[Math.min(r, m - r, 3)][Math.min(c, m - c, 3)];
+    }
+  }
+  return {
+    n,
+    squares,
+    weights,
+    corners: [
+      [sq(0, 0), sq(0, 1), sq(1, 0), sq(1, 1)],
+      [sq(0, m), sq(0, m - 1), sq(1, m), sq(1, m - 1)],
+      [sq(m, 0), sq(m, 1), sq(m - 1, 0), sq(m - 1, 1)],
+      [sq(m, m), sq(m, m - 1), sq(m - 1, m), sq(m - 1, m - 1)],
+    ],
+    edgeRuns: [
+      [sq(0, 0), 1, STRIDE],
+      [sq(0, m), -1, STRIDE],
+      [sq(m, 0), 1, -STRIDE],
+      [sq(m, m), -1, -STRIDE],
+    ],
+  };
+}
+const GEO_8 = buildGeometry(8);
+const GEO_10 = buildGeometry(10);
+const GEO_12 = buildGeometry(12);
+const geometryOf = (n: BoardSize) => (n === 8 ? GEO_8 : n === 10 ? GEO_10 : GEO_12);
+
+/** Các ô của bàn cạnh `n`, theo hàng từ trên xuống. */
+export const squaresOf = (n: BoardSize): number[] => geometryOf(n).squares;
 
 // Khóa Zobrist (32 bit) cho bảng chuyển vị.
 let seed = 0x3c6ef372;
@@ -44,23 +111,24 @@ function rand32() {
   seed ^= seed << 5;
   return seed >>> 0;
 }
-const Z_SQ = new Uint32Array(3 * 100).map(() => rand32());
+const Z_SQ = new Uint32Array(3 * CELLS).map(() => rand32());
 const Z_SIDE = rand32();
 
-/** Thế đầu (mục 1): d4 trắng, e4 đen, d5 đen, e5 trắng. */
-export function initialBoard(): Int8Array {
-  const b = new Int8Array(100).fill(WALL);
-  for (const s of SQUARES) b[s] = EMPTY;
-  b[sq(3, 3)] = WHITE;
-  b[sq(3, 4)] = BLACK;
-  b[sq(4, 3)] = BLACK;
-  b[sq(4, 4)] = WHITE;
+/** Thế đầu (mục 1): 4 quân giữa bàn, trái trên và phải dưới trắng, hai ô kia đen. */
+export function initialBoard(n: BoardSize): Int8Array {
+  const b = new Int8Array(CELLS).fill(WALL);
+  for (const s of squaresOf(n)) b[s] = EMPTY;
+  const h = n / 2;
+  b[sq(h - 1, h - 1)] = WHITE;
+  b[sq(h - 1, h)] = BLACK;
+  b[sq(h, h - 1)] = BLACK;
+  b[sq(h, h)] = WHITE;
   return b;
 }
 
 function hashOf(b: Int8Array, side: number): number {
   let h = side === WHITE ? Z_SIDE : 0;
-  for (const s of SQUARES) if (b[s] === BLACK || b[s] === WHITE) h ^= Z_SQ[b[s] * 100 + s];
+  for (let s = 0; s < CELLS; s++) if (b[s] === BLACK || b[s] === WHITE) h ^= Z_SQ[b[s] * CELLS + s];
   return h >>> 0;
 }
 
@@ -78,8 +146,13 @@ interface Undo {
   passed: boolean;
 }
 
+/** Vì sao không đặt được vào một ô (mục 4): đã có quân, không kẹp được quân nào, hoặc không cạnh quân nào. */
+export type Blocked = 'occupied' | 'noFlip' | 'noNeighbor';
+
 /** Thế cờ. Thay đổi tại chỗ bằng make / unmake. */
 export class Position {
+  cfg: LatConfig;
+  g: Geometry;
   b: Int8Array;
   /** Màu tới lượt. */
   side: number;
@@ -90,25 +163,27 @@ export class Position {
   /** Các ô đã bị lật, theo thứ tự các nước. */
   flipped: number[];
 
-  constructor(b: Int8Array = initialBoard(), side: number = BLACK) {
+  constructor(cfg: LatConfig = STANDARD, b: Int8Array = initialBoard(cfg.size), side: number = BLACK) {
+    this.cfg = cfg;
+    this.g = geometryOf(cfg.size);
     this.b = b;
     this.side = side;
     this.counts = [0, 0, 0];
-    for (const s of SQUARES) if (b[s] === BLACK || b[s] === WHITE) this.counts[b[s]]++;
+    for (const s of this.g.squares) if (b[s] === BLACK || b[s] === WHITE) this.counts[b[s]]++;
     this.hash = hashOf(b, side);
     this.stack = [];
     this.flipped = [];
   }
 
   clone(): Position {
-    const p = new Position(this.b.slice(), this.side);
+    const p = new Position(this.cfg, this.b.slice(), this.side);
     p.stack = this.stack.slice();
     p.flipped = this.flipped.slice();
     return p;
   }
 
-  /** Màu `color` đặt được vào ô trống `s` không (kẹp được ít nhất một dãy). */
-  canPlay(s: number, color: number): boolean {
+  /** Màu `color` đặt vào ô trống `s` thì có lật được quân không (kẹp được ít nhất một dãy). */
+  canFlip(s: number, color: number): boolean {
     const b = this.b;
     if (b[s] !== EMPTY) return false;
     const opp = 3 - color;
@@ -122,30 +197,50 @@ export class Position {
     return false;
   }
 
+  /** Ô trống `s` có nằm cạnh (cả chéo) một quân bất kỳ không. */
+  hasNeighbor(s: number): boolean {
+    const b = this.b;
+    if (b[s] !== EMPTY) return false;
+    for (const d of DIRS) if (b[s + d] === BLACK || b[s + d] === WHITE) return true;
+    return false;
+  }
+
+  /** Màu `color` đặt được vào ô `s` không, theo luật của ván (mục 2). */
+  canPlay(s: number, color: number): boolean {
+    return this.cfg.free ? this.hasNeighbor(s) : this.canFlip(s, color);
+  }
+
+  /** Lý do bên tới lượt không đặt được vào ô `s`, hoặc null nếu đặt được. */
+  blocked(s: number): Blocked | null {
+    if (this.b[s] !== EMPTY) return 'occupied';
+    if (this.canPlay(s, this.side)) return null;
+    return this.cfg.free ? 'noNeighbor' : 'noFlip';
+  }
+
   /** Các ô đặt được của màu `color` (mặc định bên tới lượt). */
   generate(out: number[] = [], color: number = this.side): number[] {
-    for (const s of SQUARES) if (this.canPlay(s, color)) out.push(s);
+    for (const s of this.g.squares) if (this.canPlay(s, color)) out.push(s);
     return out;
   }
 
-  /** Số ô đặt được của màu `color`. */
+  /** Số ô mà màu `color` đặt vào thì lật được quân (luật chuẩn: cũng là số ô đặt được). */
   mobility(color: number): number {
     let n = 0;
-    for (const s of SQUARES) if (this.canPlay(s, color)) n++;
+    for (const s of this.g.squares) if (this.canFlip(s, color)) n++;
     return n;
   }
 
   hasMoves(color: number): boolean {
-    for (const s of SQUARES) if (this.canPlay(s, color)) return true;
+    for (const s of this.g.squares) if (this.canPlay(s, color)) return true;
     return false;
   }
 
-  /** Đặt quân vào `s` (phải hợp lệ) và lật quân bị kẹp ở mọi hướng; lượt chuyển cho đối phương. */
+  /** Đặt quân vào `s` (phải hợp lệ) và lật quân bị kẹp (nếu có) ở mọi hướng; lượt chuyển cho đối phương. */
   makeRaw(s: number): void {
     const b = this.b;
     const me = this.side;
     const opp = 3 - me;
-    let h = this.hash ^ Z_SQ[me * 100 + s];
+    let h = this.hash ^ Z_SQ[me * CELLS + s];
     let n = 0;
     for (const d of DIRS) {
       let t = s + d;
@@ -153,7 +248,7 @@ export class Position {
       if (b[t] !== me || t === s + d) continue;
       for (let u = s + d; u !== t; u += d) {
         b[u] = me;
-        h ^= Z_SQ[opp * 100 + u] ^ Z_SQ[me * 100 + u];
+        h ^= Z_SQ[opp * CELLS + u] ^ Z_SQ[me * CELLS + u];
         this.flipped.push(u);
         n++;
       }
@@ -191,7 +286,8 @@ export class Position {
 
   /**
    * Đi một nước trong ván: đặt quân, rồi nếu đối phương không có nước mà mình còn nước thì đối
-   * phương bỏ lượt (bắt buộc, mục 2), lượt quay lại mình.
+   * phương bỏ lượt (bắt buộc, mục 2), lượt quay lại mình. Đặt tự do thì không bao giờ phải bỏ lượt: còn ô
+   * trống là cả hai bên đều đặt được.
    */
   play(s: number): void {
     // Nước sai làm hỏng thế cờ mà không báo gì (đếm quân lệch bàn), nên chặn ngay.
@@ -214,13 +310,13 @@ export class Position {
 
   /** Số ô trống. */
   empties(): number {
-    return 64 - this.counts[BLACK] - this.counts[WHITE];
+    return this.g.squares.length - this.counts[BLACK] - this.counts[WHITE];
   }
 }
 
 /** Dựng thế cờ từ thế đầu và danh sách ô đã đặt (bỏ lượt tự động, để truyền sang luồng AI). */
-export function positionFromMoves(moves: number[]): Position {
-  const p = new Position();
+export function positionFromMoves(cfg: LatConfig, moves: number[]): Position {
+  const p = new Position(cfg);
   for (const m of moves) p.play(m);
   return p;
 }
@@ -266,40 +362,6 @@ const INF = 1_000_000;
 const TT_BITS = 16;
 const TT_MASK = (1 << TT_BITS) - 1;
 
-/** Giá trị vị trí của từng ô (theo hàng từ trên xuống): góc rất tốt, ô X và ô C kề góc trống thì xấu. */
-const WEIGHTS_64 = [
-  100, -20, 10, 5, 5, 10, -20, 100,
-  -20, -50, -2, -2, -2, -2, -50, -20,
-  10, -2, 1, 1, 1, 1, -2, 10,
-  5, -2, 1, 0, 0, 1, -2, 5,
-  5, -2, 1, 0, 0, 1, -2, 5,
-  10, -2, 1, 1, 1, 1, -2, 10,
-  -20, -50, -2, -2, -2, -2, -50, -20,
-  100, -20, 10, 5, 5, 10, -20, 100,
-];
-
-function buildWeights(): Int32Array {
-  const w = new Int32Array(100);
-  SQUARES.forEach((s, i) => (w[s] = WEIGHTS_64[i]));
-  return w;
-}
-const WEIGHTS = buildWeights();
-
-/** Mỗi góc kèm 3 ô kề (ô C, ô C, ô X): góc đã có quân thì các ô kề không còn bị trừ điểm. */
-const CORNERS: number[][] = [
-  [sq(0, 0), sq(0, 1), sq(1, 0), sq(1, 1)],
-  [sq(0, 7), sq(0, 6), sq(1, 7), sq(1, 6)],
-  [sq(7, 0), sq(7, 1), sq(6, 0), sq(6, 1)],
-  [sq(7, 7), sq(7, 6), sq(6, 7), sq(6, 6)],
-];
-/** Từ mỗi góc, 2 hướng dọc theo mép bàn. */
-const EDGE_RUNS: number[][] = [
-  [sq(0, 0), 1, 10],
-  [sq(0, 7), -1, 10],
-  [sq(7, 0), 1, -10],
-  [sq(7, 7), -1, -10],
-];
-
 /** Điểm khi ván kết thúc: thắng/thua rất lớn, thắng đậm hơn thì tốt hơn (theo góc nhìn bên tới lượt). */
 function finalScore(p: Position): number {
   const diff = p.counts[p.side] - p.counts[3 - p.side];
@@ -310,25 +372,27 @@ function finalScore(p: Position): number {
 
 /**
  * Số quân màu `color` nằm liền nhau dọc mép bàn bắt đầu từ các góc của màu đó (không thể bị lật lại).
- * Mỗi quân chỉ đếm một lần: mép kín cả 8 ô thì hai góc chia đôi 6 ô giữa.
+ * Mỗi quân chỉ đếm một lần: mép kín cả hàng thì hai góc chia đôi các ô giữa.
  */
-function stableEdges(b: Int8Array, color: number): number {
+function stableEdges(p: Position, color: number): number {
+  const b = p.b;
+  const m = p.g.n - 1;
   let n = 0;
-  for (const [corner, d1, d2] of EDGE_RUNS) {
+  for (const [corner, d1, d2] of p.g.edgeRuns) {
     if (b[corner] !== color) continue;
     n++;
     for (const d of [d1, d2]) {
       let k = 0;
-      for (let s = corner + d; k < 7 && b[s] === color; s += d) k++;
-      // k = 7: chạy tới tận góc bên kia (cũng của màu này và tự đếm), mép kín.
-      n += k === 7 ? 3 : k;
+      for (let s = corner + d; k < m && b[s] === color; s += d) k++;
+      // k = m: chạy tới tận góc bên kia (cũng của màu này và tự đếm), mép kín.
+      n += k === m ? (m - 1) / 2 : k;
     }
   }
   return n;
 }
 
 /**
- * Điểm thế cờ theo góc nhìn bên tới lượt (mục 5): giá trị vị trí các ô, độ cơ động (số nước đi được),
+ * Điểm thế cờ theo góc nhìn bên tới lượt (mục 5): giá trị vị trí các ô, độ cơ động (số ô lật được quân),
  * quân ổn định ở mép bàn. `simple`: chỉ đếm quân (AI Dễ).
  */
 export function evaluate(p: Position, simple = false): number {
@@ -337,22 +401,24 @@ export function evaluate(p: Position, simple = false): number {
   const opp = 3 - me;
   const mobMe = p.mobility(me);
   const mobOpp = p.mobility(opp);
-  if (mobMe === 0 && mobOpp === 0) return finalScore(p);
+  // Hết ván: luật chuẩn là không bên nào lật được quân nữa, đặt tự do là kín bàn.
+  if (p.cfg.free ? p.empties() === 0 : mobMe === 0 && mobOpp === 0) return finalScore(p);
   if (simple) return (p.counts[me] - p.counts[opp]) * 10;
+  const w = p.g.weights;
   let pos = 0;
-  for (const s of SQUARES) {
-    if (b[s] === me) pos += WEIGHTS[s];
-    else if (b[s] === opp) pos -= WEIGHTS[s];
+  for (const s of p.g.squares) {
+    if (b[s] === me) pos += w[s];
+    else if (b[s] === opp) pos -= w[s];
   }
-  for (const [corner, c1, c2, x] of CORNERS) {
+  for (const [corner, c1, c2, x] of p.g.corners) {
     if (b[corner] === EMPTY) continue;
     // Góc đã có quân: bỏ phần bị trừ của các ô kề góc.
     for (const s of [c1, c2, x]) {
-      if (b[s] === me) pos -= WEIGHTS[s];
-      else if (b[s] === opp) pos += WEIGHTS[s];
+      if (b[s] === me) pos -= w[s];
+      else if (b[s] === opp) pos += w[s];
     }
   }
-  const stable = stableEdges(b, me) - stableEdges(b, opp);
+  const stable = stableEdges(p, me) - stableEdges(p, opp);
   return pos + (mobMe - mobOpp) * 8 + stable * 12;
 }
 
@@ -363,7 +429,7 @@ class Searcher {
   simple = false;
   ttKey = new Uint32Array(1 << TT_BITS);
   ttMove = new Int32Array(1 << TT_BITS);
-  history = new Int32Array(100);
+  history = new Int32Array(CELLS);
   p: Position;
 
   constructor(p: Position) {
@@ -377,7 +443,8 @@ class Searcher {
 
   /** Xếp nước: nước trong bảng chuyển vị, rồi theo giá trị ô và lịch sử cắt tỉa. */
   order(moves: number[], first: number): void {
-    const scored = moves.map((m) => [m === first ? 1e9 : WEIGHTS[m] * 1000 + this.history[m], m]);
+    const w = this.p.g.weights;
+    const scored = moves.map((m) => [m === first ? 1e9 : w[m] * 1000 + this.history[m], m]);
     scored.sort((x, y) => y[0] - x[0]);
     for (let i = 0; i < moves.length; i++) moves[i] = scored[i][1];
   }
@@ -439,8 +506,9 @@ class Searcher {
       let complete = true;
       for (const m of moves) {
         p.makeRaw(m);
-        const a = noise ? -INF : alpha;
-        const v = -this.search(depth - 1, -INF, -a) + jitter.get(m)!;
+        // `alpha` đã cộng nhiễu của nước tốt nhất: trừ nhiễu của nước này thì vẫn cắt tỉa được mà không sai.
+        const j = jitter.get(m)!;
+        const v = -this.search(depth - 1, -INF, -(alpha - j)) + j;
         p.unmake();
         if (this.stopped) {
           complete = false;
@@ -463,10 +531,14 @@ class Searcher {
   }
 }
 
-const LEVELS: Record<Difficulty, { depth: number; timeMs: number; noise: number; simple: boolean }> = {
-  easy: { depth: 1, timeMs: 300, noise: 15, simple: true },
-  medium: { depth: 4, timeMs: 800, noise: 6, simple: false },
-  hard: { depth: 60, timeMs: 1500, noise: 0, simple: false },
+/**
+ * `freeDepth`: độ sâu khi đặt tự do. Kiểu này mỗi lượt có gấp vài lần số nước, Khó không nghĩ sâu bằng luật
+ * chuẩn được, nên Vừa cũng phải nghĩ nông hơn thì hai mức mới khác nhau.
+ */
+const LEVELS: Record<Difficulty, { depth: number; freeDepth: number; timeMs: number; noise: number; simple: boolean }> = {
+  easy: { depth: 1, freeDepth: 1, timeMs: 300, noise: 15, simple: true },
+  medium: { depth: 4, freeDepth: 2, timeMs: 800, noise: 6, simple: false },
+  hard: { depth: 60, freeDepth: 60, timeMs: 1500, noise: 0, simple: false },
 };
 
 /** Thời gian nghĩ tối đa (ms) ở mỗi độ khó; khi bấm giờ, máy nghĩ không lâu hơn mức này. */
@@ -479,7 +551,7 @@ export function chooseMove(p: Position, difficulty: Difficulty, rng: Rng = Math.
   const level = LEVELS[difficulty];
   const s = new Searcher(p.clone());
   s.simple = level.simple;
-  return s.root(level.depth, timeMs ?? level.timeMs, level.noise, rng).move;
+  return s.root(p.cfg.free ? level.freeDepth : level.depth, timeMs ?? level.timeMs, level.noise, rng).move;
 }
 
 /**

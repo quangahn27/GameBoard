@@ -16,7 +16,7 @@ Kiểu "phòng chơi" tối, tham khảo các app cờ phổ biến (Chess.com, 
 | Đường dẫn | File | Nội dung |
 | --- | --- | --- |
 | `/` | `app/index.tsx` → `components/home/HomeScreen` | Logo và tên app; thẻ "Chơi nhanh" (game vừa chơi, mặc định cờ vua, với thiết lập đang chọn: "Chơi ngay" vào thẳng ván, "Thiết lập" mở màn thiết lập); hai nhóm game Cờ quốc tế, Trò chơi dân gian, mỗi nhóm là lưới thẻ 2 cột có ảnh bìa. |
-| `/[game]` | `app/[game]/index.tsx` → `components/setup/SetupScreen` | Ảnh bìa game, rồi một bảng thiết lập: kiểu bàn (nếu có), đối thủ, độ khó và quân cầm ván đầu (khi chơi với máy), bấm giờ (một hàng nút: Tắt, các mức có sẵn, Tùy chỉnh). Luật chơi thu gọn, bấm để mở. Nút "Bắt đầu" ghim ở đáy. |
+| `/[game]` | `app/[game]/index.tsx` → `components/setup/SetupScreen` | Ảnh bìa game, rồi một bảng thiết lập: kiểu bàn (`modes`, nếu có), lựa chọn riêng của game (`choices`, ví dụ cờ lật: cách đặt quân, hiện / ẩn chấm), đối thủ, độ khó và quân cầm ván đầu (khi chơi với máy), bấm giờ (một hàng nút: Tắt, các mức có sẵn, Tùy chỉnh). Luật chơi thu gọn, bấm để mở. Nút "Bắt đầu" ghim ở đáy. |
 | `/[game]/play` | `app/[game]/play.tsx` → `components/games/<id>/*Play` | Màn hình chơi, dựng bằng `PlayLayout`. Không vuốt để thoát: thoát ván phải qua nút quay lại, và app hỏi lại nếu ván đang chơi dở. |
 
 Màn hình chơi (`components/match/PlayLayout.tsx`), từ trên xuống:

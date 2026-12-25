@@ -11,9 +11,21 @@ export interface Option<T extends string = string> {
   label: string;
 }
 
-/** Thiết lập ván của mọi game: phần chung, cộng `mode` (cỡ bàn) cho game có nhiều kiểu bàn. */
+/** Thiết lập ván của mọi game: phần chung, cộng các lựa chọn riêng của từng game. */
 export interface GameSettings extends MatchSettings<string> {
+  /** Kiểu bàn (`GameInfo.modes`). */
   mode?: string;
+  /** Biến thể luật, và có chấm sẵn các ô đặt được không (`GameInfo.choices`). */
+  variant?: string;
+  showMoves?: string;
+}
+
+/** Một lựa chọn riêng của game trên màn hình thiết lập, ngoài kiểu bàn. Lưu ở `settings[key]`. */
+export interface Choice {
+  key: 'variant' | 'showMoves';
+  label: string;
+  /** `note`: ghi chú khi đang chọn mục này. `tag`: chữ ghi thêm ở tóm tắt thiết lập (thẻ "Chơi nhanh"). */
+  options: Array<Option & { note?: string; tag?: string }>;
 }
 
 /** Thông tin một game (dữ liệu thuần, không có component): menu và màn hình thiết lập dùng. */
@@ -26,8 +38,10 @@ export interface GameInfo {
   defaults: GameSettings;
   /** Lựa chọn "Ván đầu bạn cầm" (chơi với máy). */
   sides: Option[];
-  /** Kiểu bàn (caro 15×15 / 3×3, cờ đam 10×10 / 8×8), lưu ở `settings.mode`. */
+  /** Kiểu bàn (caro 15×15 / 3×3, cờ đam 10×10 / 8×8, cờ lật 8×8 / 10×10 / 12×12), lưu ở `settings.mode`. */
   modes?: { label: string; options: Option[] };
+  /** Lựa chọn riêng khác của game (cờ lật: cách đặt quân, hiện / ẩn chấm). */
+  choices?: Choice[];
   /** Luật tóm tắt, theo thiết lập đang chọn. */
   rules: (s: GameSettings) => string;
 }

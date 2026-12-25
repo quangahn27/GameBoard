@@ -1,10 +1,10 @@
-// Bàn cờ lật 8×8 (docs/luat-co-lat.md mục 4): nền gỗ kẻ ô, quân hai mặt đen / trắng.
+// Bàn cờ lật 8×8 / 10×10 / 12×12 (docs/luat-co-lat.md mục 4): nền gỗ kẻ ô, quân hai mặt đen / trắng.
 import { type ReactElement, memo } from 'react';
 import { Animated, Pressable, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Defs, Line, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { SvgXml } from 'react-native-svg';
 
-import { BLACK, SQUARES, colOf, rowOf, sq } from '@/libs/engines/colat/engine';
+import { BLACK, type BoardSize, colOf, rowOf, sq, squaresOf } from '@/libs/engines/colat/engine';
 import { LAT_SVGS } from './pieceSvgs';
 import { useFlipAnim } from '@/hooks/useFlipAnim';
 import { useTheme } from '@/hooks/useTheme';
@@ -28,26 +28,37 @@ export function flipDuration(move: number, flips: number[]): number {
 }
 
 interface Props {
-  /** Bàn 10×10 có viền (xem engine). */
+  /** Cạnh bàn (số ô). */
+  n: BoardSize;
+  /** Mảng bàn có viền (xem engine). */
   cells: ArrayLike<number>;
   width: number;
-  /** Các ô đặt được của bên đang đi (chấm nhỏ); rỗng khi không phải lượt người chơi. */
+  /**
+   * Các ô đặt được của bên đang đi: `targets` lật được quân (chấm), `plainTargets` chỉ thêm quân (vòng nhỏ,
+   * chỉ có khi đặt tự do). Rỗng khi không phải lượt người chơi hoặc người chơi ẩn chấm.
+   */
   targets: number[];
+  plainTargets: number[];
   last: { move: number; flips: number[] } | null;
   /** Đổi giá trị thì chạy hoạt ảnh lật các quân của nước `last`; null thì vẽ ngay. */
   flipKey: number | null;
-  /** Ô gợi ý (docs/goi-y.md mục 5): tô sáng và hiện quân mờ màu `hintColor` (bên tới lượt). */
+  /** Ô gợi ý (docs/goi-y.md mục 5) và ô đang chọn, chờ chạm lần nữa để đặt: tô sáng và hiện quân mờ. */
   hint?: number | null;
-  hintColor: number;
+  pending?: number | null;
+  /** Màu bên tới lượt, cho quân mờ. */
+  turnColor: number;
+  /** Ô vừa chạm nhưng không đặt được: tô đỏ. */
+  blocked?: number | null;
   disabled: boolean;
   onSquare: (s: number) => void;
 }
 
 export const CoLatBoard = memo(function CoLatBoard(props: Props) {
-  const { cells, width, targets, last, flipKey, hint = null, hintColor, disabled, onSquare } = props;
+  const { n, cells, width, targets, plainTargets, last, flipKey, turnColor, disabled, onSquare } = props;
+  const { hint = null, pending = null, blocked = null } = props;
   const t = useTheme();
-  const cell = Math.floor(width / 8);
-  const w = cell * 8;
+  const cell = Math.floor(width / n);
+  const w = cell * n;
 
   // Giá trị hoạt ảnh tính bằng ms kể từ lúc đặt quân; quân xa hơn bắt đầu lật muộn hơn.
   const total = last ? Math.max(1, flipDuration(last.move, last.flips)) : 1;
@@ -60,21 +71,21 @@ export const CoLatBoard = memo(function CoLatBoard(props: Props) {
     if (disabled) return;
     const col = Math.floor(e.nativeEvent.locationX / cell);
     const row = Math.floor(e.nativeEvent.locationY / cell);
-    if (col < 0 || col > 7 || row < 0 || row > 7) return;
+    if (col < 0 || col >= n || row < 0 || row >= n) return;
     onSquare(sq(row, col));
   };
 
   const grid: ReactElement[] = [];
-  for (let k = 0; k <= 8; k++) {
+  for (let k = 0; k <= n; k++) {
     const v = k * cell;
-    grid.push(<Line key={`h${k}`} x1={0} y1={v} x2={w} y2={v} stroke={t.xqLine} strokeWidth={k % 8 === 0 ? 2 : 1} />);
-    grid.push(<Line key={`v${k}`} x1={v} y1={0} x2={v} y2={w} stroke={t.xqLine} strokeWidth={k % 8 === 0 ? 2 : 1} />);
+    grid.push(<Line key={`h${k}`} x1={0} y1={v} x2={w} y2={v} stroke={t.xqLine} strokeWidth={k % n === 0 ? 2 : 1} />);
+    grid.push(<Line key={`v${k}`} x1={v} y1={0} x2={v} y2={w} stroke={t.xqLine} strokeWidth={k % n === 0 ? 2 : 1} />);
   }
   for (const [r, c] of [
     [2, 2],
-    [2, 6],
-    [6, 2],
-    [6, 6],
+    [2, n - 2],
+    [n - 2, 2],
+    [n - 2, n - 2],
   ]) {
     grid.push(<Circle key={`s${r}${c}`} cx={c * cell} cy={r * cell} r={cell * 0.07} fill={t.xqLine} />);
   }
@@ -83,18 +94,31 @@ export const CoLatBoard = memo(function CoLatBoard(props: Props) {
   const square = (key: string, s: number, fill: string) =>
     marks.push(<Rect key={key} x={left(s)} y={top(s)} width={cell} height={cell} fill={fill} />);
   if (last) square('last', last.move, t.sqLastMove);
-  if (hint !== null) square('hint', hint, t.sqHint);
+  if (hint !== null && hint !== pending) square('hint', hint, t.sqHint);
+  if (pending !== null) square('pending', pending, t.sqSelected);
+  if (blocked !== null) square('blocked', blocked, t.sqCheck);
 
-  const dots = targets
-    .filter((s) => s !== hint)
-    .map((s) => <Circle key={s} cx={left(s) + cell / 2} cy={top(s) + cell / 2} r={cell * 0.12} fill={t.moveHint} />);
+  const dots: ReactElement[] = [];
+  const dot = (s: number, plain: boolean) => {
+    if (s === hint || s === pending || s === blocked) return;
+    const at = { cx: left(s) + cell / 2, cy: top(s) + cell / 2 };
+    dots.push(
+      plain ? (
+        <Circle key={s} {...at} r={cell * 0.08} fill="none" stroke={t.moveHint} strokeWidth={1.5} />
+      ) : (
+        <Circle key={s} {...at} r={cell * 0.12} fill={t.moveHint} />
+      ),
+    );
+  };
+  targets.forEach((s) => dot(s, false));
+  plainTargets.forEach((s) => dot(s, true));
 
   const size = Math.round(cell * 0.84);
   const pad = (cell - size) / 2;
   const flipping = new Map<number, number>();
   if (last && flipKey !== null) for (const s of last.flips) flipping.set(s, (distance(last.move, s) - 1) * STAGGER_MS);
   const pieces: ReactElement[] = [];
-  for (const s of SQUARES) {
+  for (const s of squaresOf(n)) {
     const c = cells[s];
     if (c !== 1 && c !== 2) continue;
     const box = { position: 'absolute' as const, left: left(s) + pad, top: top(s) + pad, width: size, height: size };
@@ -128,17 +152,18 @@ export const CoLatBoard = memo(function CoLatBoard(props: Props) {
       </Animated.View>,
     );
   }
-  if (hint !== null) {
+  const ghost = (key: string, s: number) =>
     pieces.push(
       <View
-        key="hint"
+        key={key}
         pointerEvents="none"
-        style={{ position: 'absolute', left: left(hint) + pad, top: top(hint) + pad, width: size, height: size, opacity: 0.5 }}
+        style={{ position: 'absolute', left: left(s) + pad, top: top(s) + pad, width: size, height: size, opacity: 0.5 }}
       >
-        <LatPiece color={hintColor} size={size} />
+        <LatPiece color={turnColor} size={size} />
       </View>,
     );
-  }
+  if (hint !== null && hint !== pending) ghost('hint', hint);
+  if (pending !== null) ghost('pending', pending);
 
   return (
     <View style={{ width: w, height: w, borderRadius: 6, overflow: 'hidden' }}>

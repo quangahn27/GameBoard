@@ -15,7 +15,7 @@ export function CountIcon({
   /** Màu số, tương phản với màu quân. */
   textColor: string;
 }) {
-  const fontSize = Math.round(size * (count >= 10 ? 0.4 : 0.48));
+  const fontSize = Math.round(size * (count >= 100 ? 0.33 : count >= 10 ? 0.4 : 0.48));
   return (
     <View style={{ width: size, height: size }} accessible accessibilityLabel={`${count} quân`}>
       {piece}
