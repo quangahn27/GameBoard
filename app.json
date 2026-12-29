@@ -36,7 +36,8 @@
           "backgroundColor": "#161412"
         }
       ],
-      "expo-router"
+      "expo-router",
+      "expo-sqlite"
     ],
     "scheme": "gameboard"
   }

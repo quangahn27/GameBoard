@@ -1,13 +1,14 @@
-// Màn hình thiết lập ván, dùng chung cho mọi game: ảnh bìa game, bảng thiết lập (kiểu bàn, lựa chọn riêng của
-// game, đối thủ, độ khó, quân cầm ở ván đầu, bấm giờ), luật chơi thu gọn và nút "Bắt đầu" ghim ở đáy. Nội dung
-// lấy từ danh mục game (constants/games.ts).
+// Màn hình thiết lập ván, dùng chung cho mọi game: ảnh bìa game, bảng thiết lập, luật chơi thu gọn và hàng nút ghim
+// ở đáy. Bảng thiết lập gồm kiểu bàn và lựa chọn riêng của game; game hai bên thêm đối thủ, độ khó, quân cầm ở ván
+// đầu, bấm giờ; game một người thêm kỷ lục. Nội dung lấy từ danh mục game (constants/games.ts).
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GameArt } from '@/components/games/GameArt';
-import { Button, Header, Screen, Segmented } from '@/components/ui';
+import { Button, Header, Icon, Screen, Segmented } from '@/components/ui';
 import { FONT, RADIUS, SPACE, cardShadow } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import type { BestScore, SavedGame } from '@/libs/storage/store';
 import type { Difficulty, Opponent } from '@/libs/match/session';
 import type { GameInfo, GameSettings } from '@/types';
 
@@ -29,14 +30,23 @@ const DIFFICULTIES: Array<{ value: Difficulty; label: string }> = [
 export function SetupScreen({
   game,
   settings,
+  saved = null,
+  best = null,
   onChange,
   onStart,
+  onResume,
   onBack,
 }: {
   game: GameInfo;
   settings: GameSettings;
+  /** Game một người: ván đang chơi dở, và kỷ lục của kiểu bàn đang chọn. */
+  saved?: SavedGame | null;
+  best?: BestScore | null;
   onChange: (s: GameSettings) => void;
+  /** Bắt đầu ván mới. */
   onStart: () => void;
+  /** Chơi tiếp ván dở. */
+  onResume?: () => void;
   onBack: () => void;
 }) {
   const t = useTheme();
@@ -75,30 +85,53 @@ export function SetupScreen({
           })}
           {game.modes || game.choices ? divider : null}
 
-          <Field label="Đối thủ">
-            <Segmented label="Đối thủ" options={OPPONENTS} value={settings.opponent} onChange={(v) => set('opponent', v)} />
-          </Field>
-
-          {settings.opponent === 'ai' ? (
+          {game.kind === 'solo' ? (
+            <Field label="Kỷ lục">
+              <View style={styles.best}>
+                <Icon name="trophy" size={20} color={best ? t.primary : t.textMuted} />
+                <Text style={[styles.bestText, { color: best ? t.text : t.textMuted }]}>{best ? game.bestLabel(best) : 'Chưa có'}</Text>
+              </View>
+            </Field>
+          ) : (
             <>
-              <Field label="Độ khó">
-                <Segmented label="Độ khó" options={DIFFICULTIES} value={settings.difficulty} onChange={(v) => set('difficulty', v)} />
+              <Field label="Đối thủ">
+                <Segmented label="Đối thủ" options={OPPONENTS} value={settings.opponent} onChange={(v) => set('opponent', v)} />
               </Field>
-              <Field label="Ván đầu bạn cầm" note="Hai bên đổi quân sau mỗi ván.">
-                <Segmented label="Ván đầu bạn cầm" options={game.sides} value={settings.firstSide} onChange={(v) => set('firstSide', v)} />
-              </Field>
-            </>
-          ) : null}
-          {divider}
 
-          <ClockSetting value={settings.clock} onChange={(c) => set('clock', c)} />
+              {settings.opponent === 'ai' ? (
+                <>
+                  <Field label="Độ khó">
+                    <Segmented label="Độ khó" options={DIFFICULTIES} value={settings.difficulty} onChange={(v) => set('difficulty', v)} />
+                  </Field>
+                  <Field label="Ván đầu bạn cầm" note="Hai bên đổi quân sau mỗi ván.">
+                    <Segmented label="Ván đầu bạn cầm" options={game.sides} value={settings.firstSide} onChange={(v) => set('firstSide', v)} />
+                  </Field>
+                </>
+              ) : null}
+              {divider}
+
+              <ClockSetting value={settings.clock} onChange={(c) => set('clock', c)} />
+            </>
+          )}
         </View>
 
         <RulesPanel text={game.rules(settings)} />
       </ScrollView>
 
       <View style={[styles.footer, { backgroundColor: t.bg, borderTopColor: t.border, paddingBottom: insets.bottom + SPACE.md }]}>
-        <Button label="Bắt đầu" icon="play" variant="primary" onPress={onStart} />
+        {saved && onResume ? (
+          <>
+            <Text style={[styles.savedText, { color: t.textMuted }]} numberOfLines={1}>
+              Ván đang chơi dở: {saved.summary}
+            </Text>
+            <View style={styles.actions}>
+              <Button label="Chơi tiếp" icon="play" variant="primary" onPress={onResume} style={styles.resume} />
+              <Button label="Ván mới" icon="replay" onPress={onStart} style={styles.restart} />
+            </View>
+          </>
+        ) : (
+          <Button label="Bắt đầu" icon="play" variant="primary" onPress={onStart} />
+        )}
       </View>
     </Screen>
   );
@@ -112,5 +145,11 @@ const styles = StyleSheet.create({
   heroSub: { fontSize: FONT.body, color: 'rgba(255,255,255,0.8)', marginTop: 2 },
   panel: { borderRadius: RADIUS.lg, borderWidth: StyleSheet.hairlineWidth, padding: SPACE.lg, gap: SPACE.lg, overflow: 'hidden' },
   divider: { height: StyleSheet.hairlineWidth, marginHorizontal: -SPACE.lg },
+  best: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  bestText: { flex: 1, fontSize: FONT.bodyLg, fontWeight: '600' },
+  savedText: { fontSize: FONT.small, textAlign: 'center', marginBottom: SPACE.sm },
+  actions: { flexDirection: 'row', gap: SPACE.sm },
+  resume: { flex: 3 },
+  restart: { flex: 2 },
   footer: { paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, borderTopWidth: StyleSheet.hairlineWidth },
 });

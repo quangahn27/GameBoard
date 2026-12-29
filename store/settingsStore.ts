@@ -1,5 +1,6 @@
 // Thiết lập ván đang chọn của từng game và game vừa chơi gần nhất, chỉ giữ trong bộ nhớ: tắt app là mất
-// (app không lưu gì xuống máy). Màn hình thiết lập ghi vào, màn hình chơi và thẻ "Chơi nhanh" đọc ra.
+// (chỉ ván dở và kỷ lục của game giải đố được lưu, xem libs/storage). Màn hình thiết lập ghi vào, màn hình chơi
+// và thẻ "Chơi nhanh" đọc ra.
 import { create } from 'zustand';
 
 import { gameInfo } from '@/constants/games';

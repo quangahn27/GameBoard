@@ -2,6 +2,42 @@
 
 Mỗi đợt nâng cấp một mục. Chỉ đánh dấu `[x]` khi đã làm xong **và** đã kiểm tra.
 
+## Game giải đố, đợt 1a: khung chung và 2048 (bắt đầu 28/12/2026)
+
+**Yêu cầu:** app có nhiều loại game, không chỉ cờ. Bắt đầu với 2048, sau đó dò mìn và Sudoku ([giai-do.md](giai-do.md)).
+
+**Đã chốt:**
+
+- Lưu ván dở và kỷ lục xuống máy, chỉ cho game giải đố. Các game cờ vẫn không lưu gì.
+- Dò mìn dùng bàn dọc vừa màn hình.
+- Chưa dùng Cloudflare.
+
+### 1. Khung chung cho game 1 người
+
+- [x] Danh mục game chia hai loại: hai bên (`match`) và một người (`solo`).
+- [x] Lưu trong máy bằng `expo-sqlite`: ván dở và kết quả. Lưu lỗi thì game vẫn chơi được.
+- [x] Màn chính: nhóm "Giải đố", thẻ "Chơi nhanh" có "Chơi tiếp", sửa câu "không lưu dữ liệu" và "trò chơi bàn cờ".
+- [x] Màn thiết lập của game 1 người: kỷ lục, "Chơi tiếp" / "Ván mới"; không có Đối thủ, Ván đầu bạn cầm, Bấm giờ.
+- [x] Khung màn chơi `SoloLayout`: hàng thông số, bàn, hàng nút.
+
+### 2. 2048
+
+- [x] Engine theo [luat-2048.md](luat-2048.md): trượt, gộp, thêm ô, thắng, hết nước, đi lại 3 lần, bàn 4×4 và 5×5.
+- [x] Bàn và hoạt ảnh: trượt, gộp, ô mới. Vuốt nhanh không bị mất nước.
+- [x] Màn chơi: điểm, kỷ lục, Đi lại, Ván mới, báo thắng (chơi tiếp được), báo hết nước.
+- [x] Thoát app mở lại vẫn chơi tiếp đúng ván.
+
+### 3. Kiểm tra và tài liệu
+
+- [x] Test engine 2048 và phần lưu dữ liệu.
+- [x] `yarn typecheck` và toàn bộ `yarn test`.
+- [x] Chạy thử bản debug trên máy ảo: vuốt 4 hướng, vuốt nhanh liên tục, đi lại, thắng, hết nước, ván mới, tắt app rồi chơi tiếp, bàn 5×5; caro vẫn chạy như cũ.
+- [x] Build APK release (đã ký, 31 MB).
+- [ ] Chạy thử bản release. Máy ảo đang cài bản debug, khác chữ ký, nên phải gỡ bản debug trước.
+- [x] Cập nhật `giai-do.md`, `giao-dien.md`.
+
+Đồng hồ đếm lên và tạm dừng làm cùng dò mìn, vì 2048 không dùng.
+
 ## Cờ lật: tự chọn ô đặt, bàn lớn hơn (xong 25/12/2026)
 
 **Yêu cầu:** hiện chỉ đặt được vào các ô có chấm, không tự chọn ô được; bàn 8×8 hơi nhỏ, muốn chọn bàn nhiều ô hơn.

@@ -1,9 +1,10 @@
 import type { MatchSettings } from '@/libs/match/session';
+import type { BestScore } from '@/libs/storage/store';
 
-export type GameId = 'caro' | 'chess' | 'xiangqi' | 'codam' | 'colat' | 'oanquan' | 'coganh' | 'coup';
+export type GameId = 'caro' | 'chess' | 'xiangqi' | 'codam' | 'colat' | 'oanquan' | 'coganh' | 'coup' | 'g2048';
 
-/** Nhóm ở màn hình chính: cờ quốc tế hoặc trò chơi dân gian. */
-export type GameGroup = 'intl' | 'folk';
+/** Nhóm ở màn hình chính: cờ quốc tế, trò chơi dân gian, giải đố. */
+export type GameGroup = 'intl' | 'folk' | 'puzzle';
 
 /** Một lựa chọn trong nhóm nút (giá trị và nhãn hiển thị). */
 export interface Option<T extends string = string> {
@@ -11,7 +12,10 @@ export interface Option<T extends string = string> {
   label: string;
 }
 
-/** Thiết lập ván của mọi game: phần chung, cộng các lựa chọn riêng của từng game. */
+/**
+ * Thiết lập ván của mọi game: phần chung, cộng các lựa chọn riêng của từng game. Game một người (`solo`) bỏ qua
+ * đối thủ, quân cầm ở ván đầu và bấm giờ.
+ */
 export interface GameSettings extends MatchSettings<string> {
   /** Kiểu bàn (`GameInfo.modes`). */
   mode?: string;
@@ -28,16 +32,13 @@ export interface Choice {
   options: Array<Option & { note?: string; tag?: string }>;
 }
 
-/** Thông tin một game (dữ liệu thuần, không có component): menu và màn hình thiết lập dùng. */
-export interface GameInfo {
+interface GameInfoBase {
   id: GameId;
   title: string;
   /** Mô tả ngắn một dòng trên thẻ ở màn hình chính. */
   subtitle: string;
   group: GameGroup;
   defaults: GameSettings;
-  /** Lựa chọn "Ván đầu bạn cầm" (chơi với máy). */
-  sides: Option[];
   /** Kiểu bàn (caro 15×15 / 3×3, cờ đam 10×10 / 8×8, cờ lật 8×8 / 10×10 / 12×12), lưu ở `settings.mode`. */
   modes?: { label: string; options: Option[] };
   /** Lựa chọn riêng khác của game (cờ lật: cách đặt quân, hiện / ẩn chấm). */
@@ -45,6 +46,25 @@ export interface GameInfo {
   /** Luật tóm tắt, theo thiết lập đang chọn. */
   rules: (s: GameSettings) => string;
 }
+
+/** Game hai bên: chơi với máy hoặc hai người, dùng useMatch và PlayLayout. */
+export interface MatchGameInfo extends GameInfoBase {
+  kind: 'match';
+  /** Lựa chọn "Ván đầu bạn cầm" (chơi với máy). */
+  sides: Option[];
+}
+
+/** Game một người (docs/giai-do.md): lưu ván dở và kỷ lục, dùng SoloLayout. */
+export interface SoloGameInfo extends GameInfoBase {
+  kind: 'solo';
+  /** Phiên bản dữ liệu ván dở. Tăng khi đổi dạng dữ liệu: ván do bản app cũ lưu sẽ bị bỏ. */
+  saveVersion: number;
+  /** Kỷ lục viết thành chữ ở màn hình thiết lập. */
+  bestLabel: (b: BestScore) => string;
+}
+
+/** Thông tin một game (dữ liệu thuần, không có component): menu và màn hình thiết lập dùng. */
+export type GameInfo = MatchGameInfo | SoloGameInfo;
 
 /** Props của màn hình chơi mỗi game. */
 export interface PlayProps<S extends GameSettings = GameSettings> {

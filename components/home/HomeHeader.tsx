@@ -13,7 +13,7 @@ export function HomeHeader({ count }: { count: number }) {
       </View>
       <View style={styles.text}>
         <Text style={[styles.brand, { color: t.text }]}>GameBoard</Text>
-        <Text style={[styles.tagline, { color: t.textMuted }]}>{count} trò chơi bàn cờ · chơi offline</Text>
+        <Text style={[styles.tagline, { color: t.textMuted }]}>{count} trò chơi · chơi offline</Text>
       </View>
     </View>
   );

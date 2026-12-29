@@ -1,5 +1,5 @@
 // Thẻ "Chơi nhanh" đầu màn hình chính: game vừa chơi (mặc định cờ vua) với thiết lập đang chọn.
-// "Chơi ngay" vào thẳng ván, "Thiết lập" mở màn hình thiết lập của game đó.
+// "Chơi ngay" vào thẳng ván ("Chơi tiếp" nếu game giải đố còn ván dở), "Thiết lập" mở màn hình thiết lập.
 import { StyleSheet, Text, View } from 'react-native';
 
 import { GameArt } from '@/components/games/GameArt';
@@ -12,11 +12,14 @@ import type { GameInfo, GameSettings } from '@/types';
 export function QuickPlay({
   game,
   settings,
+  saved,
   onPlay,
   onSetup,
 }: {
   game: GameInfo;
   settings: GameSettings;
+  /** Mô tả ván dở, nếu có. */
+  saved?: string;
   onPlay: () => void;
   onSetup: () => void;
 }) {
@@ -30,7 +33,7 @@ export function QuickPlay({
             {game.title}
           </Text>
           <View style={styles.tags}>
-            {settingsSummary(game, settings).map((p) => (
+            {(saved ? [saved] : settingsSummary(game, settings)).map((p) => (
               <View key={p} style={styles.tag}>
                 <Text style={styles.tagText}>{p}</Text>
               </View>
@@ -39,7 +42,7 @@ export function QuickPlay({
         </View>
       </GameArt>
       <View style={styles.actions}>
-        <Button label="Chơi ngay" icon="play" variant="primary" onPress={onPlay} style={styles.play} />
+        <Button label={saved ? 'Chơi tiếp' : 'Chơi ngay'} icon="play" variant="primary" onPress={onPlay} style={styles.play} />
         <Button label="Thiết lập" icon="settings" onPress={onSetup} style={styles.setup} />
       </View>
     </View>

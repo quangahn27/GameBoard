@@ -1,0 +1,91 @@
+// Khung chung của màn hình chơi game một người (docs/giai-do.md mục 5): tiêu đề, hàng thông số (điểm, kỷ lục…), bàn
+// trong khung gỗ tự co theo màn hình, hàng nút. Không hỏi khi thoát, vì ván đã được lưu.
+import { type ReactNode, useState } from 'react';
+import { type GestureResponderHandlers, StyleSheet, Text, View } from 'react-native';
+
+import { BOARD_FRAME, BoardFrame } from '@/components/match/BoardFrame';
+import { Header, Screen } from '@/components/ui';
+import { FONT, RADIUS, SPACE } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+
+export interface Stat {
+  label: string;
+  value: string;
+  /** Tô màu chính (ví dụ đang lập kỷ lục mới). */
+  highlight?: boolean;
+}
+
+export function SoloLayout({
+  title,
+  subtitle,
+  stats,
+  boardRatio = 1,
+  renderBoard,
+  cover,
+  panHandlers,
+  controls,
+  onBack,
+}: {
+  title: string;
+  subtitle?: string;
+  stats: Stat[];
+  /** Tỉ lệ cao / rộng của bàn. */
+  boardRatio?: number;
+  /** Vẽ bàn với chiều rộng đã tính sẵn (không gồm khung gỗ). */
+  renderBoard: (width: number) => ReactNode;
+  /** Lớp phủ lên bàn (BoardCover) khi thắng / hết ván. */
+  cover?: ReactNode;
+  /** Nhận thao tác vuốt ở cả vùng chơi, không chỉ trên bàn. */
+  panHandlers?: GestureResponderHandlers;
+  /** Các nút dưới bàn. */
+  controls: ReactNode;
+  onBack: () => void;
+}) {
+  const t = useTheme();
+  const [area, setArea] = useState({ w: 0, h: 0 });
+  const boardWidth = Math.floor(
+    Math.min(area.w - 2 * SPACE.md - 2 * BOARD_FRAME, (area.h - 2 * SPACE.md - 2 * BOARD_FRAME) / boardRatio),
+  );
+  return (
+    <Screen header={<Header title={title} subtitle={subtitle} onBack={onBack} />}>
+      <View style={styles.play} {...panHandlers}>
+        <View style={styles.stats}>
+          {stats.map((s) => (
+            <View
+              key={s.label}
+              style={[styles.stat, { backgroundColor: t.surface, borderColor: s.highlight ? t.primary : t.border }]}
+              accessible
+              accessibilityLabel={`${s.label}: ${s.value}`}
+            >
+              <Text style={[styles.statLabel, { color: t.textMuted }]}>{s.label.toUpperCase()}</Text>
+              <Text style={[styles.statValue, { color: s.highlight ? t.primary : t.text }]} numberOfLines={1} adjustsFontSizeToFit>
+                {s.value}
+              </Text>
+            </View>
+          ))}
+        </View>
+        <View style={styles.middle} onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+          {boardWidth > 0 ? (
+            <BoardFrame>
+              <View>
+                {renderBoard(boardWidth)}
+                {cover}
+              </View>
+            </BoardFrame>
+          ) : null}
+        </View>
+      </View>
+      <View style={styles.controls}>{controls}</View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  play: { flex: 1 },
+  stats: { flexDirection: 'row', gap: SPACE.sm, paddingHorizontal: SPACE.md, paddingTop: SPACE.xs },
+  stat: { flex: 1, borderRadius: RADIUS.md, borderWidth: 1, paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, alignItems: 'center' },
+  statLabel: { fontSize: FONT.caption, fontWeight: '700', letterSpacing: 1 },
+  statValue: { fontSize: FONT.h2, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  middle: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  controls: { flexDirection: 'row', gap: SPACE.sm, paddingHorizontal: SPACE.md, paddingTop: SPACE.sm, paddingBottom: SPACE.sm },
+});

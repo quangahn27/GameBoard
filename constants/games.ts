@@ -2,6 +2,7 @@
 // Component của từng game (biểu tượng, màn hình chơi) ở components/games/index.tsx.
 // Thêm game: viết engine trong libs/engines/<id>/, component trong components/games/<id>/, rồi thêm
 // một mục ở đây và một mục ở components/games/index.tsx.
+import { formatNumber } from '@/libs/format';
 import { tcLabel } from '@/libs/match/clock';
 import type { GameId, GameInfo, GameSettings } from '@/types';
 
@@ -20,6 +21,7 @@ export const GAMES: GameInfo[] = [
     id: 'chess',
     title: 'Cờ vua',
     subtitle: 'Luật FIDE',
+    kind: 'match',
     group: 'intl',
     defaults: base('w'),
     sides: [
@@ -33,6 +35,7 @@ export const GAMES: GameInfo[] = [
     id: 'xiangqi',
     title: 'Cờ tướng',
     subtitle: 'Tướng, Sĩ, Tượng, Xe, Pháo, Mã, Tốt',
+    kind: 'match',
     group: 'intl',
     defaults: base('r'),
     sides: [
@@ -46,6 +49,7 @@ export const GAMES: GameInfo[] = [
     id: 'caro',
     title: 'Cờ caro',
     subtitle: '15×15 hoặc X O 3×3',
+    kind: 'match',
     group: 'intl',
     defaults: base('X', { mode: '15x15' }),
     sides: [
@@ -68,6 +72,7 @@ export const GAMES: GameInfo[] = [
     id: 'codam',
     title: 'Cờ đam',
     subtitle: 'Quốc tế 10×10 hoặc 8×8',
+    kind: 'match',
     group: 'intl',
     defaults: base('white', { mode: '10x10' }),
     sides: [
@@ -90,6 +95,7 @@ export const GAMES: GameInfo[] = [
     id: 'colat',
     title: 'Cờ lật',
     subtitle: 'Kẹp và lật quân, 8×8 đến 12×12',
+    kind: 'match',
     group: 'intl',
     defaults: base('black', { mode: '8x8', variant: 'standard', showMoves: 'on' }),
     sides: [
@@ -139,6 +145,7 @@ export const GAMES: GameInfo[] = [
     id: 'oanquan',
     title: 'Ô ăn quan',
     subtitle: 'Rải quân, ăn quan',
+    kind: 'match',
     group: 'folk',
     defaults: base('r'),
     sides: [
@@ -152,6 +159,7 @@ export const GAMES: GameInfo[] = [
     id: 'coganh',
     title: 'Cờ gánh',
     subtitle: 'Gánh và vây quân',
+    kind: 'match',
     group: 'folk',
     defaults: base('a'),
     sides: [
@@ -165,6 +173,7 @@ export const GAMES: GameInfo[] = [
     id: 'coup',
     title: 'Cờ úp',
     subtitle: 'Cờ tướng úp quân, lật khi đi',
+    kind: 'match',
     group: 'folk',
     defaults: base('r'),
     sides: [
@@ -174,11 +183,31 @@ export const GAMES: GameInfo[] = [
     rules: () =>
       'Hai Tướng đặt ngửa, 15 quân còn lại của mỗi bên được xáo trộn rồi úp ở các vị trí xuất phát. Quân úp đi theo quân cờ tướng ở vị trí đó, đi xong thì lật ngửa và từ nước sau đi theo quân thật. Sĩ, Tượng đã lật đi khắp bàn. Còn lại giống cờ tướng: hết nước đi là thua, chiếu mãi bị xử thua. Đi lại rồi đi lại nước cũ thì vẫn lật ra quân cũ.',
   },
+  {
+    id: 'g2048',
+    title: '2048',
+    subtitle: 'Vuốt để ghép các ô cùng số',
+    kind: 'solo',
+    group: 'puzzle',
+    defaults: base('', { mode: '4x4' }),
+    saveVersion: 1,
+    bestLabel: (b) => `${formatNumber(b.score)} điểm · ô lớn nhất ${b.bestTile}`,
+    modes: {
+      label: 'Bàn',
+      options: [
+        { value: '4x4', label: '4×4' },
+        { value: '5x5', label: '5×5 · dễ hơn' },
+      ],
+    },
+    rules: () =>
+      'Vuốt lên, xuống, trái hoặc phải để trượt mọi ô về phía đó. Hai ô cùng số chạm nhau thì ghép thành một ô gấp đôi, và cộng số đó vào điểm; mỗi ô chỉ ghép một lần trong một nước. Sau mỗi nước có thêm một ô 2 (đôi khi là 4). Ghép được ô 2048 là thắng, rồi có thể chơi tiếp để lấy điểm cao hơn. Kín bàn mà không còn hai ô cạnh nhau cùng số thì hết ván. Mỗi ván được đi lại 3 lần.',
+  },
 ];
 
 export const GROUPS: Array<{ id: GameInfo['group']; title: string; subtitle: string }> = [
   { id: 'intl', title: 'Cờ quốc tế', subtitle: 'Cờ vua, cờ tướng và các loại cờ phổ biến' },
   { id: 'folk', title: 'Trò chơi dân gian', subtitle: 'Trò chơi truyền thống Việt Nam' },
+  { id: 'puzzle', title: 'Giải đố', subtitle: 'Chơi một mình, tự lưu ván dở và kỷ lục' },
 ];
 
 export function gameInfo(id: string): GameInfo | undefined {
@@ -187,13 +216,14 @@ export function gameInfo(id: string): GameInfo | undefined {
 
 const DIFFICULTY_LABEL = { easy: 'Dễ', medium: 'Vừa', hard: 'Khó' } as const;
 
-/** Tóm tắt thiết lập thành vài nhãn ngắn (thẻ "Chơi nhanh"): kiểu bàn và luật, đối thủ và độ khó, bấm giờ. */
+/** Tóm tắt thiết lập thành vài nhãn ngắn (thẻ "Chơi nhanh"): kiểu bàn và luật; game hai bên thêm đối thủ, độ khó, bấm giờ. */
 export function settingsSummary(info: GameInfo, s: GameSettings): string[] {
   const parts: string[] = [];
   const mode = info.modes?.options.find((o) => o.value === (s.mode ?? info.modes!.options[0].value));
   const tags = (info.choices ?? []).flatMap((c) => c.options.find((o) => o.value === s[c.key])?.tag ?? []);
   const board = [...(mode ? [mode.label] : []), ...tags].join(' · ');
   if (board) parts.push(board);
+  if (info.kind === 'solo') return parts;
   parts.push(s.opponent === 'ai' ? `Máy · ${DIFFICULTY_LABEL[s.difficulty]}` : '2 người');
   parts.push(s.clock ? tcLabel(s.clock) : 'Không bấm giờ');
   return parts;

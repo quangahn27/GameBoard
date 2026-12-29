@@ -1,0 +1,150 @@
+// Màn hình chơi 2048 (docs/luat-2048.md). Ván được lưu sau mỗi nước; mở lại màn hình thì chơi tiếp ván dở.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, type GestureResponderEvent, PanResponder, StyleSheet } from 'react-native';
+
+import { G2048Board, MOVE_MS } from '@/components/games/g2048/G2048Board';
+import { BoardCover } from '@/components/solo/BoardCover';
+import { SoloLayout } from '@/components/solo/SoloLayout';
+import { Button } from '@/components/ui';
+import { gameInfo } from '@/constants/games';
+import {
+  type Dir,
+  type MoveResult,
+  type Size,
+  type State,
+  canUndo,
+  continueGame,
+  isFresh,
+  maxTile,
+  move,
+  newGame,
+  parseState,
+  statusOf,
+  swipeDir,
+  undo,
+} from '@/libs/engines/g2048/engine';
+import { formatNumber } from '@/libs/format';
+import { randomSeed } from '@/libs/rng';
+import { type GameResult, bestScore, clearSave, loadSave, newGameId, writeSave } from '@/libs/storage';
+import type { PlayProps, SoloGameInfo } from '@/types';
+
+const GAME = 'g2048';
+const SAVE_VERSION = (gameInfo(GAME) as SoloGameInfo).saveVersion;
+/** Quãng vuốt tối thiểu (dp). */
+const SWIPE_MIN = 24;
+
+interface View2048 {
+  /** Mã của ván, để mỗi ván chỉ có một dòng kết quả. */
+  id: string;
+  state: State;
+  /** Nước vừa đi (để chạy hoạt ảnh); null khi ván mới, đi lại, mở ván dở. */
+  last: MoveResult | null;
+  /** Tăng mỗi khi bàn đổi. */
+  moveNo: number;
+}
+
+const startGame = (size: Size, moveNo = 0): View2048 => ({ id: newGameId(), state: newGame(size, randomSeed()), last: null, moveNo });
+
+/** Ván dở nếu có, không thì ván mới theo thiết lập. */
+function openGame(mode: string | undefined): View2048 {
+  const data = loadSave(GAME, SAVE_VERSION)?.data as { id?: unknown; state?: unknown } | null | undefined;
+  const state = parseState(data?.state);
+  if (state && typeof data?.id === 'string') return { id: data.id, state, last: null, moveNo: 0 };
+  return startGame(mode === '5x5' ? 5 : 4);
+}
+
+export function G2048Play({ settings, onBack }: PlayProps) {
+  const [view, setView] = useState(() => openGame(settings.mode));
+  const { id, state, last, moveNo } = view;
+  const { size, score } = state;
+  const board = `${size}x${size}`;
+  const status = statusOf(state);
+
+  // Lưu ván sau mỗi thay đổi. Ván chưa đi nước nào thì không để lại ván dở; hết nước thì chỉ giữ kết quả (bấm
+  // "Đi lại" sau đó thì ván dở được ghi lại).
+  useEffect(() => {
+    if (isFresh(state)) return clearSave(GAME);
+    const result: GameResult = { id, game: GAME, board, won: state.reached, score, bestTile: maxTile(state.cells) };
+    if (status === 'over') clearSave(GAME, result);
+    else writeSave(GAME, SAVE_VERSION, { summary: `${size}×${size} · ${formatNumber(score)} điểm`, data: { id, state } }, result);
+  }, [id, state, board, size, score, status]);
+
+  /** Kỷ lục của các ván khác; ván này vượt qua thì chính nó là kỷ lục. */
+  const bestOther = useMemo(() => bestScore(GAME, board, id)?.score ?? 0, [board, id]);
+
+  const swipe = (dir: Dir) =>
+    setView((v) => {
+      const r = move(v.state, dir);
+      return r ? { id: v.id, state: r.state, last: r, moveNo: v.moveNo + 1 } : v;
+    });
+  const doUndo = () => setView((v) => ({ id: v.id, state: undo(v.state), last: null, moveNo: v.moveNo + 1 }));
+  const doContinue = () => setView((v) => ({ ...v, state: continueGame(v.state) }));
+  const restart = () => setView((v) => startGame(v.state.size, v.moveNo + 1));
+  const askRestart = () => {
+    if (isFresh(state) || status === 'over') return restart();
+    Alert.alert('Chơi ván mới?', 'Ván đang chơi sẽ bị bỏ, điểm của ván vẫn được tính kỷ lục.', [
+      { text: 'Không', style: 'cancel' },
+      { text: 'Ván mới', style: 'destructive', onPress: restart },
+    ]);
+  };
+
+  // Đi ngay khi ngón tay trượt đủ xa, không chờ nhấc tay; mỗi lần vuốt chỉ đi một nước. Vuốt thật nhanh thì có khi
+  // không có sự kiện di chuyển nào kịp tới, nên xét cả vị trí lúc nhấc tay. Tự tính quãng vuốt từ điểm chạm đầu, vì
+  // PanResponder không cập nhật dx / dy lúc nhấc tay.
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const pan = useMemo(() => {
+    const track = (e: GestureResponderEvent) => {
+      const from = touch.current;
+      const dir = from && swipeDir(e.nativeEvent.pageX - from.x, e.nativeEvent.pageY - from.y, SWIPE_MIN);
+      if (!dir) return;
+      touch.current = null;
+      swipe(dir);
+    };
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderGrant: (e) => {
+        touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+      },
+      onPanResponderMove: track,
+      onPanResponderRelease: track,
+      onPanResponderTerminationRequest: () => false,
+    });
+  }, []);
+
+  const undoable = canUndo(state);
+  const top = maxTile(state.cells);
+  return (
+    <SoloLayout
+      title="2048"
+      subtitle={`Bàn ${size}×${size}`}
+      stats={[
+        { label: 'Điểm', value: formatNumber(score) },
+        { label: 'Kỷ lục', value: formatNumber(Math.max(bestOther, score)), highlight: score > bestOther && bestOther > 0 },
+      ]}
+      renderBoard={(width) => <G2048Board size={size} width={width} cells={state.cells} last={last} moveNo={moveNo} />}
+      cover={
+        status === 'won' ? (
+          <BoardCover title="Bạn đã ghép được 2048!" sub={`${formatNumber(score)} điểm`} delayMs={MOVE_MS + 200}>
+            <Button label="Chơi tiếp" icon="play" variant="primary" onPress={doContinue} />
+            <Button label="Ván mới" icon="replay" onPress={restart} />
+          </BoardCover>
+        ) : status === 'over' ? (
+          <BoardCover title="Hết nước" sub={`${formatNumber(score)} điểm · ô lớn nhất ${top}`} delayMs={MOVE_MS + 200}>
+            <Button label="Ván mới" icon="replay" variant="primary" onPress={restart} />
+            {undoable ? <Button label="Đi lại" icon="undo" onPress={doUndo} /> : null}
+          </BoardCover>
+        ) : null
+      }
+      panHandlers={pan.panHandlers}
+      controls={
+        <>
+          <Button label={`Đi lại (còn ${state.undoLeft})`} icon="undo" layout="stack" onPress={doUndo} disabled={!undoable} style={styles.flex} />
+          <Button label="Ván mới" icon="replay" layout="stack" onPress={askRestart} style={styles.flex} />
+        </>
+      }
+      onBack={onBack}
+    />
+  );
+}
+
+const styles = StyleSheet.create({ flex: { flex: 1 } });

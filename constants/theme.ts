@@ -45,6 +45,14 @@ export interface Theme {
   woodLight: string;
   woodGrain: string;
   onWood: string;
+
+  // ── Game giải đố ──
+  /** Lớp phủ lên bàn khi thắng / hết nước. */
+  cover: string;
+  /** 2048: nền bàn, ô trống, và [nền, chữ] của ô 2, 4, 8… (lớn hơn nữa thì dùng màu cuối). */
+  tileBoard: string;
+  tileEmpty: string;
+  tiles: ReadonlyArray<readonly [bg: string, fg: string]>;
 }
 
 /** Font có chân, chỉ dùng cho tên app (Noto Serif trên Android, đủ dấu tiếng Việt). */
@@ -95,6 +103,28 @@ export const THEME: Theme = {
   woodLight: '#93643A',
   woodGrain: '#2E1C0D',
   onWood: '#F6E7CC',
+
+  cover: 'rgba(22, 20, 18, 0.84)',
+  tileBoard: '#2C2219',
+  tileEmpty: '#3D3126',
+  tiles: [
+    ['#EADFCB', '#3A2A18'],
+    ['#E3CB9C', '#3A2A18'],
+    ['#E9AE6E', '#321B08'],
+    ['#E08D4E', '#2A1405'],
+    ['#D2673F', '#210C04'],
+    ['#B8452B', '#FFFFFF'],
+    ['#DDBD62', '#2F2206'],
+    ['#D2A738', '#2B1E04'],
+    ['#8E6A17', '#FFFFFF'],
+    ['#5E7F3A', '#FFFFFF'],
+    ['#FFCB45', '#2B1C02'],
+    ['#2F7D6B', '#FFFFFF'],
+    ['#33699A', '#FFFFFF'],
+    ['#6A54A8', '#FFFFFF'],
+    ['#93407F', '#FFFFFF'],
+    ['#5B3350', '#FFFFFF'],
+  ],
 };
 
 /** Bóng đổ của thẻ (Android dùng elevation). */

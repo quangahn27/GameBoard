@@ -17,6 +17,8 @@ import { CoGanhPlay } from './coganh/CoGanhPlay';
 import { CoLatIcon } from './colat/CoLatBoard';
 import { CoLatPlay } from './colat/CoLatPlay';
 import { CoUpIcon, CoUpPlay } from './coup/CoUpPlay';
+import { G2048Icon } from './g2048/G2048Board';
+import { G2048Play } from './g2048/G2048Play';
 import { OAnQuanIcon } from './oanquan/OAnQuanBoard';
 import { OAnQuanPlay } from './oanquan/OAnQuanPlay';
 import { XiangqiPiece } from './xiangqi/XiangqiBoard';
@@ -53,4 +55,5 @@ export const GAME_UI: Record<GameId, GameUI> = {
   oanquan: { Icon: OAnQuanIcon, tint: ['#A57B26', '#45320D'], Play: OAnQuanPlay },
   coganh: { Icon: CoGanhIcon, tint: ['#5C4D8F', '#241D40'], Play: CoGanhPlay },
   coup: { Icon: CoUpIcon, tint: ['#7E3554', '#331424'], Play: CoUpPlay },
+  g2048: { Icon: G2048Icon, tint: ['#2B6C8F', '#0F2C3D'], Play: G2048Play },
 };
