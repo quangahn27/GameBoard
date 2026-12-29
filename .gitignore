@@ -42,3 +42,6 @@ yarn-error.*
 
 # release signing (keystore + passwords) — never commit
 /credentials
+
+# Python (skill ui-ux-pro-max)
+__pycache__/
