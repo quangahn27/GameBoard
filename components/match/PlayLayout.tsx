@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Header, PauseButton, PauseCover, Screen } from '@/components/ui';
+import { DIFFICULTY_LABEL } from '@/constants/games';
 import { SPACE } from '@/constants/theme';
 import type { Match } from '@/hooks/useMatch';
 import { useTheme } from '@/hooks/useTheme';
@@ -84,7 +85,7 @@ export function PlayLayout<Side extends string>({
       header={
         <Header
           title={title}
-          subtitle={`${m.vsAI ? 'Chơi với máy' : '2 người'} · ${draws} ván hòa`}
+          subtitle={`${m.level ? `Chơi với máy · mức ${DIFFICULTY_LABEL[m.level]}` : '2 người'}${draws ? ` · hòa ${draws} ván` : ''}`}
           onBack={m.leave}
           right={m.clock ? <PauseButton onPress={m.pause} disabled={!m.canPause} /> : null}
         />

@@ -357,7 +357,8 @@ export const OAnQuanBoard = memo(function OAnQuanBoard(props: Props) {
           textAlignVertical: 'center',
           fontSize: Math.max(12, Math.round(u * 0.28)),
           fontWeight: '600',
-          color: t.text,
+          // Dải kho là gỗ sáng nên chữ phải màu tối.
+          color: t.xqLine,
           transform: rotate ? [{ rotate: '180deg' }] : undefined,
         }}
       >

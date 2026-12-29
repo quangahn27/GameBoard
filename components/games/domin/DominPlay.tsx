@@ -1,7 +1,7 @@
 // Màn hình chơi dò mìn (docs/luat-do-min.md). Ván được lưu sau mỗi thao tác; mở lại màn hình thì chơi tiếp ván dở.
 // `daily`: đề thử thách của một ngày (docs/giai-do.md mục 3), lưu riêng với ván thường, thua thì chơi lại đúng bàn đó.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { DominBoard } from '@/components/games/domin/DominBoard';
 import { SoloLayout } from '@/components/solo/SoloLayout';
@@ -27,7 +27,7 @@ import {
 import { formatTime } from '@/libs/format';
 import { randomSeed } from '@/libs/rng';
 import { bestTime, clearSave, loadSave, newGameId, writeSave } from '@/libs/storage';
-import { buzz } from '@/store';
+import { buzz, showDialog } from '@/store';
 import type { GameSettings, PlayProps, SoloGameInfo } from '@/types';
 
 const GAME = 'domin';
@@ -133,9 +133,9 @@ export function DominPlay({ settings, daily, onBack }: PlayProps) {
   const restart = () => setGame(daily ? startDaily(daily) : startGame(state));
   const askRestart = () => {
     if (!playing) return restart();
-    Alert.alert(daily ? 'Chơi lại từ đầu?' : 'Chơi ván mới?', daily ? 'Vẫn là bàn này, đồng hồ về 0.' : 'Ván đang chơi sẽ bị bỏ.', [
-      { text: 'Không', style: 'cancel' },
-      { text: daily ? 'Chơi lại' : 'Ván mới', style: 'destructive', onPress: restart },
+    showDialog(daily ? 'Chơi lại từ đầu?' : 'Chơi ván mới?', daily ? 'Vẫn là bàn này, đồng hồ về 0.' : 'Ván đang chơi sẽ bị bỏ.', [
+      { label: 'Không', kind: 'cancel' },
+      { label: daily ? 'Chơi lại' : 'Ván mới', kind: 'destructive', onPress: restart },
     ]);
   };
   const askHint = () => {

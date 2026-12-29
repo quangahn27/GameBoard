@@ -8,7 +8,9 @@ import { type AiInput, type Difficulty, type SimpleMove, chooseChessMove, evalua
 import { runInBackground } from '@/libs/aiWorker';
 import { PlayLayout } from '@/components/match/PlayLayout';
 import type { MatchSettings } from '@/libs/match/session';
+import { FONT, RADIUS, SPACE } from '@/constants/theme';
 import { useMatch } from '@/hooks/useMatch';
+import { reduceMotion } from '@/hooks/useReduceMotion';
 import { useTheme } from '@/hooks/useTheme';
 
 /** Hai người chơi thì Người 1 cầm Trắng ở ván đầu. */
@@ -210,9 +212,10 @@ function PromotionPicker({
     { p: 'n', label: 'Mã' },
   ] as const;
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <Pressable style={styles.backdrop} onPress={onCancel}>
-        <View style={[styles.picker, { backgroundColor: t.surface }]}>
+    <Modal visible={visible} transparent statusBarTranslucent navigationBarTranslucent animationType={reduceMotion() ? 'none' : 'fade'} onRequestClose={onCancel}>
+      <View style={[styles.backdrop, { backgroundColor: t.scrim }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityRole="button" accessibilityLabel="Hủy phong cấp" />
+        <View style={[styles.picker, { backgroundColor: t.surface, borderColor: t.border }]}>
           <Text style={[styles.pickerTitle, { color: t.text }]}>Phong cấp thành</Text>
           <View style={styles.pickerRow}>
             {options.map((o) => (
@@ -223,7 +226,7 @@ function PromotionPicker({
                 accessibilityLabel={o.label}
                 style={({ pressed }) => [
                   styles.pickerItem,
-                  { backgroundColor: t.surfaceAlt },
+                  { backgroundColor: t.surfaceAlt, borderColor: t.border },
                   pressed && { opacity: 0.6 },
                 ]}
               >
@@ -233,16 +236,16 @@ function PromotionPicker({
             ))}
           </View>
         </View>
-      </Pressable>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
-  picker: { borderRadius: 16, padding: 16, gap: 12 },
-  pickerTitle: { fontSize: 18, fontWeight: '700', textAlign: 'center' },
-  pickerRow: { flexDirection: 'row', gap: 10 },
-  pickerItem: { alignItems: 'center', borderRadius: 12, padding: 8, width: 72 },
-  pickerLabel: { fontSize: 13, marginTop: 2 },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACE.lg },
+  picker: { borderRadius: RADIUS.xl, borderWidth: 1, padding: SPACE.lg, gap: SPACE.md },
+  pickerTitle: { fontSize: FONT.title, fontWeight: '800', textAlign: 'center' },
+  pickerRow: { flexDirection: 'row', gap: SPACE.sm },
+  pickerItem: { flexShrink: 1, alignItems: 'center', borderRadius: RADIUS.md, borderWidth: 1, padding: SPACE.sm, width: 72 },
+  pickerLabel: { fontSize: FONT.small, marginTop: 2 },
 });

@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { DialogHost } from '@/components/ui';
 import { useTheme } from '@/hooks/useTheme';
 
 export default function RootLayout() {
@@ -15,6 +16,7 @@ export default function RootLayout() {
         {/* Thoát ván phải qua nút quay lại (hỏi trước nếu đang chơi dở), không vuốt. */}
         <Stack.Screen name="[game]/play" options={{ gestureEnabled: false }} />
       </Stack>
+      <DialogHost />
       <StatusBar style="light" />
     </SafeAreaProvider>
   );

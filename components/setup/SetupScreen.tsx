@@ -5,8 +5,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GameArt } from '@/components/games/GameArt';
-import { Button, Header, Icon, Screen, Segmented } from '@/components/ui';
-import { FONT, RADIUS, SPACE, cardShadow } from '@/constants/theme';
+import { Button, Header, Icon, Screen, Segmented, ToggleRow } from '@/components/ui';
+import { CONTENT_MAX, FONT, RADIUS, SPACE, TOUCH, cardShadow } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { usePrefsStore } from '@/store';
 import type { SavedGame } from '@/libs/storage/store';
@@ -20,11 +20,6 @@ import { RulesPanel } from './RulesPanel';
 const OPPONENTS = [
   { value: 'ai' as Opponent, label: 'Chơi với máy', icon: 'cpu' as const },
   { value: 'human' as Opponent, label: '2 người', icon: 'users' as const },
-];
-
-const HAPTICS = [
-  { value: 'on' as const, label: 'Bật' },
-  { value: 'off' as const, label: 'Tắt' },
 ];
 
 const DIFFICULTIES: Array<{ value: Difficulty; label: string }> = [
@@ -65,10 +60,10 @@ export function SetupScreen({
   return (
     <Screen header={<Header title="Ván mới" onBack={onBack} />} padBottom={false}>
       <ScrollView contentContainerStyle={styles.content}>
-        <GameArt id={game.id} iconSize={100} align="right" style={[styles.hero, cardShadow(t, 3)]}>
+        <GameArt id={game.id} iconSize={100} align="right" scrim="left" style={[styles.hero, cardShadow(t, 3)]}>
           <View style={styles.heroText}>
-            <Text style={styles.heroTitle}>{game.title}</Text>
-            <Text style={styles.heroSub}>{game.subtitle}</Text>
+            <Text style={[styles.heroTitle, { color: t.onArt }]} accessibilityRole="header">{game.title}</Text>
+            <Text style={[styles.heroSub, { color: t.onArtMuted }]}>{game.subtitle}</Text>
           </View>
         </GameArt>
 
@@ -100,16 +95,13 @@ export function SetupScreen({
 
           {game.kind === 'solo' ? (
             <>
-              <Field label="Kỷ lục">
-                <View style={styles.best}>
-                  <Icon name="trophy" size={20} color={best ? t.primary : t.textMuted} />
-                  <Text style={[styles.bestText, { color: best ? t.text : t.textMuted }]}>{best ?? 'Chưa có'}</Text>
-                </View>
-              </Field>
+              <View style={styles.best} accessible accessibilityLabel={`Kỷ lục: ${best ?? 'chưa có'}`}>
+                <Text style={[styles.bestLabel, { color: t.text }]}>Kỷ lục</Text>
+                <Icon name="trophy" size={18} color={best ? t.primary : t.textMuted} />
+                <Text style={[styles.bestText, { color: best ? t.primary : t.textMuted }]}>{best ?? 'Chưa có'}</Text>
+              </View>
               {divider}
-              <Field label="Rung" note="Dùng chung cho các game giải đố.">
-                <Segmented label="Rung" options={HAPTICS} value={haptics ? 'on' : 'off'} onChange={(v) => setHaptics(v === 'on')} />
-              </Field>
+              <ToggleRow label="Rung" note="Dùng chung cho các game giải đố." value={haptics} onChange={setHaptics} />
             </>
           ) : (
             <>
@@ -138,37 +130,41 @@ export function SetupScreen({
       </ScrollView>
 
       <View style={[styles.footer, { backgroundColor: t.bg, borderTopColor: t.border, paddingBottom: insets.bottom + SPACE.md }]}>
-        {saved && onResume ? (
-          <>
-            <Text style={[styles.savedText, { color: t.textMuted }]} numberOfLines={1}>
-              Ván đang chơi dở: {saved.summary}
-            </Text>
-            <View style={styles.actions}>
-              <Button label="Chơi tiếp" icon="play" variant="primary" onPress={onResume} style={styles.resume} />
-              <Button label="Ván mới" icon="replay" onPress={onStart} style={styles.restart} />
-            </View>
-          </>
-        ) : (
-          <Button label="Bắt đầu" icon="play" variant="primary" onPress={onStart} />
-        )}
+        <View style={styles.footerInner}>
+          {saved && onResume ? (
+            <>
+              <Text style={[styles.savedText, { color: t.textMuted }]} numberOfLines={1}>
+                Ván đang chơi dở: {saved.summary}
+              </Text>
+              <View style={styles.actions}>
+                <Button label="Chơi tiếp" icon="play" variant="primary" onPress={onResume} style={styles.resume} />
+                <Button label="Ván mới" icon="replay" onPress={onStart} style={styles.restart} />
+              </View>
+            </>
+          ) : (
+            <Button label="Bắt đầu" icon="play" variant="primary" onPress={onStart} />
+          )}
+        </View>
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: SPACE.lg, paddingTop: SPACE.xs, gap: SPACE.lg },
-  hero: { height: 150, borderRadius: RADIUS.xl },
+  content: { width: '100%', maxWidth: CONTENT_MAX, alignSelf: 'center', padding: SPACE.lg, paddingTop: SPACE.xs, gap: SPACE.lg },
+  hero: { minHeight: 128, borderRadius: RADIUS.xl },
   heroText: { flex: 1, justifyContent: 'flex-end', padding: SPACE.lg, paddingRight: 140 },
-  heroTitle: { fontSize: FONT.h1 + 2, fontWeight: '800', color: '#FFFFFF' },
-  heroSub: { fontSize: FONT.body, color: 'rgba(255,255,255,0.8)', marginTop: 2 },
+  heroTitle: { fontSize: FONT.h1 + 2, fontWeight: '800' },
+  heroSub: { fontSize: FONT.body, marginTop: 2 },
   panel: { borderRadius: RADIUS.lg, borderWidth: StyleSheet.hairlineWidth, padding: SPACE.lg, gap: SPACE.lg, overflow: 'hidden' },
   divider: { height: StyleSheet.hairlineWidth, marginHorizontal: -SPACE.lg },
-  best: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
-  bestText: { flex: 1, fontSize: FONT.bodyLg, fontWeight: '600' },
+  best: { minHeight: TOUCH / 2, flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  bestLabel: { flexGrow: 1, fontSize: FONT.bodyLg, fontWeight: '600' },
+  bestText: { flexShrink: 1, fontSize: FONT.body, fontWeight: '700', fontVariant: ['tabular-nums'] },
   savedText: { fontSize: FONT.small, textAlign: 'center', marginBottom: SPACE.sm },
   actions: { flexDirection: 'row', gap: SPACE.sm },
   resume: { flex: 3 },
   restart: { flex: 2 },
+  footerInner: { width: '100%', maxWidth: CONTENT_MAX - 2 * SPACE.lg, alignSelf: 'center' },
   footer: { paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, borderTopWidth: StyleSheet.hairlineWidth },
 });

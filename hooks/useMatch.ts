@@ -3,12 +3,14 @@
 // (docs/goi-y.md).
 // Mỗi game chỉ mô tả ván của mình qua MatchConfig.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState } from 'react-native';
+import { AppState } from 'react-native';
 
 import { type ClockState, addTime, aiThinkTime, hintThinkTime, newClock, startClock, stopClock, timeLeft } from '@/libs/match/clock';
 import { useBackHandler } from '@/hooks/useBackHandler';
+import { showDialog } from '@/store/dialogStore';
 import {
   AI_ACCEPTS_DRAW_BELOW,
+  type Difficulty,
   EMPTY_SCORE,
   type ManualResult,
   type MatchSettings,
@@ -87,6 +89,8 @@ export interface MatchConfig<Side extends string, R extends { kind: string }, H 
 
 export interface Match<Side extends string, R extends { kind: string }, H = unknown> {
   vsAI: boolean;
+  /** Mức của máy; null khi chơi 2 người. */
+  level: Difficulty | null;
   nameA: string;
   nameB: string;
   /** Quân bên A (Bạn/Người 1) và bên B ở ván hiện tại; đổi sau mỗi ván. */
@@ -301,9 +305,9 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
 
   const confirmResign = () => {
     const loser = vsAI ? sideOfA : turn;
-    Alert.alert('Xin thua?', vsAI ? 'Bạn chịu thua ván này.' : `${who(loser)} chịu thua ván này.`, [
-      { text: 'Không', style: 'cancel' },
-      { text: 'Xin thua', style: 'destructive', onPress: () => setManualResult({ kind: 'resign', winner: other(loser) }) },
+    showDialog('Xin thua?', vsAI ? 'Bạn chịu thua ván này.' : `${who(loser)} chịu thua ván này.`, [
+      { label: 'Không', kind: 'cancel' },
+      { label: 'Xin thua', kind: 'destructive', onPress: () => setManualResult({ kind: 'resign', winner: other(loser) }) },
     ]);
   };
 
@@ -335,17 +339,17 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
       if (moveCountRef.current !== at) return;
       const aiScore = turn === aiSide ? s : -s;
       if (aiScore <= AI_ACCEPTS_DRAW_BELOW) {
-        Alert.alert('Máy đồng ý hòa', undefined, [{ text: 'OK' }]);
+        showDialog('Máy đồng ý hòa');
         setManualResult({ kind: 'draw', reason: 'agreed' });
       } else {
-        Alert.alert('Máy từ chối hòa', 'Máy thấy mình đang có lợi thế.', [{ text: 'OK' }]);
+        showDialog('Máy từ chối hòa', 'Máy thấy mình đang có lợi thế.');
       }
       return;
     }
     const offerer = turn;
-    Alert.alert('Đề nghị hòa', `${who(offerer)} đề nghị hòa. ${who(other(offerer))} có đồng ý không?`, [
-      { text: 'Từ chối', style: 'cancel' },
-      { text: 'Đồng ý', onPress: () => setManualResult({ kind: 'draw', reason: 'agreed' }) },
+    showDialog('Đề nghị hòa', `${who(offerer)} đề nghị hòa. ${who(other(offerer))} có đồng ý không?`, [
+      { label: 'Từ chối', kind: 'cancel' },
+      { label: 'Đồng ý', onPress: () => setManualResult({ kind: 'draw', reason: 'agreed' }) },
     ]);
   };
 
@@ -397,9 +401,9 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
       onBack();
       return true;
     }
-    Alert.alert('Thoát ván đang chơi?', 'Ván này sẽ không được lưu.', [
-      { text: 'Ở lại', style: 'cancel' },
-      { text: 'Thoát', style: 'destructive', onPress: onBack },
+    showDialog('Thoát ván đang chơi?', 'Ván này sẽ không được lưu.', [
+      { label: 'Ở lại', kind: 'cancel' },
+      { label: 'Thoát', kind: 'destructive', onPress: onBack },
     ]);
     return true;
   }, [inProgress, onBack]);
@@ -407,6 +411,7 @@ export function useMatch<Side extends string, R extends { kind: string }, H = un
 
   return {
     vsAI,
+    level: vsAI ? settings.difficulty : null,
     nameA,
     nameB,
     sideOfA,

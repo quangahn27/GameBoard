@@ -1,11 +1,10 @@
 // Màn hình chính: thẻ "Chơi nhanh", thẻ "Thử thách hôm nay", rồi các game chia theo nhóm (cờ quốc tế, trò chơi dân gian, giải đố).
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { Screen } from '@/components/ui';
 import { GAMES, GROUPS, gameInfo } from '@/constants/games';
-import { FONT, SPACE } from '@/constants/theme';
-import { useSoloInfo } from '@/hooks/useSoloInfo';
-import { useTheme } from '@/hooks/useTheme';
+import { CONTENT_MAX, SPACE } from '@/constants/theme';
+import { useSavedGames, useSoloInfo } from '@/hooks/useSoloInfo';
 import { useGameSettings, useSettingsStore } from '@/store';
 import type { DailyGame } from '@/libs/daily';
 import type { GameId } from '@/types';
@@ -27,11 +26,11 @@ export function HomeScreen({
   onDaily: (id: DailyGame) => void;
   onStats: () => void;
 }) {
-  const t = useTheme();
   const last = useSettingsStore((s) => s.lastGame);
   const lastSettings = useGameSettings(last);
   const lastGame = gameInfo(last)!;
   const { saved } = useSoloInfo(lastGame);
+  const savedGames = useSavedGames();
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content}>
@@ -42,18 +41,16 @@ export function HomeScreen({
           <GameSection
             key={g.id}
             title={g.title}
-            subtitle={g.subtitle}
             games={GAMES.filter((x) => x.group === g.id)}
+            saved={savedGames}
             onOpen={onOpen}
           />
         ))}
-        <Text style={[styles.footer, { color: t.textMuted }]}>Chơi offline · không quảng cáo</Text>
       </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: SPACE.lg, gap: SPACE.xl, paddingBottom: SPACE.xxl },
-  footer: { fontSize: FONT.small, textAlign: 'center' },
+  content: { width: '100%', maxWidth: CONTENT_MAX, alignSelf: 'center', padding: SPACE.lg, gap: SPACE.xl, paddingBottom: SPACE.xxl },
 });

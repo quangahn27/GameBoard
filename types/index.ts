@@ -35,7 +35,7 @@ export interface Choice {
 interface GameInfoBase {
   id: GameId;
   title: string;
-  /** Mô tả ngắn một dòng trên thẻ ở màn hình chính. */
+  /** Mô tả ngắn một dòng ở màn hình thiết lập; ở màn hình chính chỉ trình đọc màn hình đọc. */
   subtitle: string;
   group: GameGroup;
   defaults: GameSettings;

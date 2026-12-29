@@ -26,16 +26,16 @@ export function QuickPlay({
   const t = useTheme();
   return (
     <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }, cardShadow(t, 3)]}>
-      <GameArt id={game.id} iconSize={96} align="right" style={styles.art}>
+      <GameArt id={game.id} iconSize={96} align="right" scrim="left" style={styles.art}>
         <View style={styles.overlay}>
           <Text style={[styles.kicker, { color: t.primary }]}>CHƠI NHANH</Text>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={[styles.title, { color: t.onArt }]} numberOfLines={1}>
             {game.title}
           </Text>
           <View style={styles.tags}>
             {(saved ? [saved] : settingsSummary(game, settings)).map((p) => (
-              <View key={p} style={styles.tag}>
-                <Text style={styles.tagText}>{p}</Text>
+              <View key={p} style={[styles.tag, { backgroundColor: t.artTag }]}>
+                <Text style={[styles.tagText, { color: t.onArt }]}>{p}</Text>
               </View>
             ))}
           </View>
@@ -51,13 +51,13 @@ export function QuickPlay({
 
 const styles = StyleSheet.create({
   card: { borderRadius: RADIUS.xl, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  art: { height: 156 },
-  overlay: { flex: 1, justifyContent: 'flex-end', padding: SPACE.lg, paddingRight: 140, gap: 2 },
+  art: { minHeight: 144 },
+  overlay: { flex: 1, justifyContent: 'flex-end', padding: SPACE.lg, paddingRight: 132, gap: 2 },
   kicker: { fontSize: FONT.caption, fontWeight: '800', letterSpacing: 1.5 },
-  title: { fontSize: FONT.h1, fontWeight: '800', color: '#FFFFFF' },
+  title: { fontSize: FONT.h1, fontWeight: '800' },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: SPACE.xs },
-  tag: { backgroundColor: 'rgba(0,0,0,0.32)', borderRadius: RADIUS.pill, paddingHorizontal: 10, paddingVertical: 3 },
-  tagText: { color: '#FFFFFF', fontSize: FONT.caption, fontWeight: '600' },
+  tag: { borderRadius: RADIUS.pill, paddingHorizontal: 10, paddingVertical: 3 },
+  tagText: { fontSize: FONT.caption, fontWeight: '600' },
   actions: { flexDirection: 'row', gap: SPACE.sm, padding: SPACE.md },
   play: { flex: 2 },
   setup: { flex: 1 },

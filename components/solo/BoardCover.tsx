@@ -3,12 +3,14 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 
 import { FONT, SPACE } from '@/constants/theme';
+import { reduceMotion } from '@/hooks/useReduceMotion';
 import { useTheme } from '@/hooks/useTheme';
 
 export function BoardCover({ title, sub, delayMs = 0, children }: { title: string; sub?: string; delayMs?: number; children: ReactNode }) {
   const t = useTheme();
-  const [opacity] = useState(() => new Animated.Value(0));
+  const [opacity] = useState(() => new Animated.Value(reduceMotion() ? 1 : 0));
   useEffect(() => {
+    if (reduceMotion()) return;
     const a = Animated.timing(opacity, { toValue: 1, duration: 250, delay: delayMs, useNativeDriver: true });
     a.start();
     return () => a.stop();

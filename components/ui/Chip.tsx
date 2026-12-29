@@ -13,7 +13,7 @@ export function Chip({ label, active, onPress }: { label: string; active: boolea
       accessibilityState={{ selected: active }}
       style={({ pressed }) => [
         styles.chip,
-        { borderColor: active ? t.primary : t.border, backgroundColor: active ? t.primarySoft : t.surface },
+        { borderColor: active ? t.primary : t.border, backgroundColor: active ? t.primarySoft : t.surfaceAlt },
         pressed && { opacity: 0.7 },
       ]}
     >
@@ -23,6 +23,6 @@ export function Chip({ label, active, onPress }: { label: string; active: boolea
 }
 
 const styles = StyleSheet.create({
-  chip: { minHeight: TOUCH - 4, minWidth: 64, paddingHorizontal: 14, borderRadius: RADIUS.pill, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: TOUCH, minWidth: 64, paddingHorizontal: 14, borderRadius: RADIUS.pill, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   text: { fontSize: FONT.body, fontVariant: ['tabular-nums'] },
 });

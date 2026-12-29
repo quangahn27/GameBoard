@@ -1,11 +1,10 @@
-import { Alert } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 
 import { SetupScreen } from '@/components/setup/SetupScreen';
 import { GAMES, gameInfo } from '@/constants/games';
 import { useSoloInfo } from '@/hooks/useSoloInfo';
 import { clearSave } from '@/libs/storage';
-import { useGameSettings, useSettingsStore } from '@/store';
+import { showDialog, useGameSettings, useSettingsStore } from '@/store';
 import type { GameId } from '@/types';
 
 export default function GameSetupRoute() {
@@ -21,11 +20,11 @@ export default function GameSetupRoute() {
   // Màn hình chơi của game một người luôn mở ván dở nếu có, nên muốn chơi ván mới thì xóa ván dở trước.
   const start = () => {
     if (!saved) return play();
-    Alert.alert('Bỏ ván đang chơi dở?', `${saved.summary}. Ván này sẽ được thay bằng ván mới.`, [
-      { text: 'Không', style: 'cancel' },
+    showDialog('Bỏ ván đang chơi dở?', `${saved.summary}. Ván này sẽ được thay bằng ván mới.`, [
+      { label: 'Không', kind: 'cancel' },
       {
-        text: 'Ván mới',
-        style: 'destructive',
+        label: 'Ván mới',
+        kind: 'destructive',
         onPress: () => {
           clearSave(id);
           play();

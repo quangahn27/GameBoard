@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { FONT, RADIUS, TOUCH } from '@/constants/theme';
+import { FONT, RADIUS, SPACE, TOUCH } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 import { Icon, type IconName } from './Icon';
@@ -32,13 +32,20 @@ export function Segmented<T extends string>({
             key={o.value}
             onPress={() => onChange(o.value)}
             accessibilityRole="radio"
-            accessibilityState={{ selected: active }}
-            style={[styles.item, stack && styles.itemStack, active && { backgroundColor: t.primarySoft, borderColor: t.primary }]}
+            accessibilityState={{ selected: active, checked: active }}
+            style={({ pressed }) => [
+              styles.item,
+              stack && styles.itemStack,
+              active && { backgroundColor: t.primarySoft, borderColor: t.primary },
+              pressed && !active && { backgroundColor: t.border },
+            ]}
           >
             {o.icon ? <Icon name={o.icon} size={18} color={active ? t.primary : t.textMuted} /> : null}
             <Text
               style={[styles.text, stack && styles.textStack, { color: active ? t.primary : t.textMuted }, active && styles.textActive]}
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
             >
               {o.label}
             </Text>
@@ -55,16 +62,16 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     gap: 6,
-    minHeight: TOUCH - 4,
+    minHeight: TOUCH,
     borderRadius: RADIUS.sm + 2,
     borderWidth: 1,
     borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: SPACE.xs,
   },
   itemStack: { flexDirection: 'column', gap: 2, minHeight: 54 },
-  text: { fontSize: FONT.body, fontWeight: '500' },
+  text: { flexShrink: 1, fontSize: FONT.body, fontWeight: '500' },
   textStack: { fontSize: FONT.small },
   textActive: { fontWeight: '700' },
 });

@@ -18,6 +18,18 @@ export interface Theme {
   accent: string;
   danger: string;
   success: string;
+  /** Nền nút phá bỏ trong hộp thoại (Thoát, Xin thua) và chữ trên đó. */
+  dangerFill: string;
+  onDangerFill: string;
+  /** Viền ô nhập: rõ hơn `border`, đủ 3:1 với nền. */
+  outline: string;
+  /** Lớp tối phủ sau hộp thoại. */
+  scrim: string;
+  /** Trên ảnh bìa game: chữ, chữ phụ, nền nhãn, và màu lớp tối lót dưới chữ. */
+  onArt: string;
+  onArtMuted: string;
+  artTag: string;
+  artScrim: string;
   /** Màu bóng đổ (iOS) / elevation dùng chung. */
   shadow: string;
 
@@ -95,6 +107,8 @@ export const RADIUS = { sm: 8, md: 12, lg: 16, xl: 22, pill: 999 } as const;
 export const FONT = { caption: 12, small: 13, body: 15, bodyLg: 16, title: 18, h2: 22, h1: 28 } as const;
 /** Vùng chạm tối thiểu (Material: 48dp). */
 export const TOUCH = 48;
+/** Bề rộng tối đa của nội dung cuộn, để máy bảng không kéo giãn thẻ và chữ. */
+export const CONTENT_MAX = 600;
 
 /** Bảng màu duy nhất của app: "phòng chơi" tối ấm, màu chính vàng đồng, bàn cờ giữ chất liệu gỗ. */
 export const THEME: Theme = {
@@ -110,6 +124,14 @@ export const THEME: Theme = {
   accent: '#D9483B',
   danger: '#F08A80',
   success: '#7FCB9B',
+  dangerFill: '#B4382C',
+  onDangerFill: '#FFFFFF',
+  outline: '#8C7E6D',
+  scrim: 'rgba(8, 6, 4, 0.72)',
+  onArt: '#FFFFFF',
+  onArtMuted: 'rgba(255, 255, 255, 0.86)',
+  artTag: 'rgba(0, 0, 0, 0.45)',
+  artScrim: '#0E0B08',
   shadow: '#000000',
 
   board: '#2C2219',

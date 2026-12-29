@@ -26,7 +26,7 @@ export function NumberField({ label, value, onCommit }: { label: string; value: 
         keyboardType="number-pad"
         maxLength={3}
         selectTextOnFocus
-        style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.surfaceAlt }]}
+        style={[styles.input, { color: t.text, borderColor: t.outline, backgroundColor: t.surfaceAlt }]}
         accessibilityLabel={label}
       />
     </View>
@@ -36,5 +36,5 @@ export function NumberField({ label, value, onCommit }: { label: string; value: 
 const styles = StyleSheet.create({
   field: { flex: 1 },
   label: { fontSize: FONT.small, marginBottom: SPACE.xs },
-  input: { minHeight: TOUCH - 4, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, fontSize: FONT.title },
+  input: { minHeight: TOUCH, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: SPACE.md, fontSize: FONT.title },
 });

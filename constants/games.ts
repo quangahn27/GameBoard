@@ -16,7 +16,7 @@ const base = (firstSide: string, extra?: Partial<GameSettings>): GameSettings =>
   ...extra,
 });
 
-const DIFFICULTY_LABEL = { easy: 'Dễ', medium: 'Vừa', hard: 'Khó' } as const;
+export const DIFFICULTY_LABEL = { easy: 'Dễ', medium: 'Vừa', hard: 'Khó' } as const;
 
 /** Các cột của màn hình thống kê. */
 const wins: SoloGameInfo['stats'][number]['value'] = (s) => `${formatNumber(s.wins)} · ${Math.round((100 * s.wins) / s.games)}%`;
@@ -281,10 +281,10 @@ export const GAMES: GameInfo[] = [
   },
 ];
 
-export const GROUPS: Array<{ id: GameInfo['group']; title: string; subtitle: string }> = [
-  { id: 'intl', title: 'Cờ quốc tế', subtitle: 'Cờ vua, cờ tướng và các loại cờ phổ biến' },
-  { id: 'folk', title: 'Trò chơi dân gian', subtitle: 'Trò chơi truyền thống Việt Nam' },
-  { id: 'puzzle', title: 'Giải đố', subtitle: 'Chơi một mình, tự lưu ván dở và kỷ lục' },
+export const GROUPS: Array<{ id: GameInfo['group']; title: string }> = [
+  { id: 'intl', title: 'Cờ quốc tế' },
+  { id: 'folk', title: 'Trò chơi dân gian' },
+  { id: 'puzzle', title: 'Giải đố' },
 ];
 
 export function gameInfo(id: string): GameInfo | undefined {

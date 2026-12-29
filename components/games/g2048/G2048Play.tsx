@@ -1,6 +1,6 @@
 // Màn hình chơi 2048 (docs/luat-2048.md). Ván được lưu sau mỗi nước; mở lại màn hình thì chơi tiếp ván dở.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, type GestureResponderEvent, PanResponder, StyleSheet } from 'react-native';
+import { type GestureResponderEvent, PanResponder, StyleSheet } from 'react-native';
 
 import { G2048Board, MOVE_MS } from '@/components/games/g2048/G2048Board';
 import { BoardCover } from '@/components/solo/BoardCover';
@@ -31,7 +31,7 @@ import {
 import { formatNumber, formatTile } from '@/libs/format';
 import { randomSeed } from '@/libs/rng';
 import { type GameResult, bestScore, clearSave, loadSave, newGameId, writeSave } from '@/libs/storage';
-import { buzz } from '@/store';
+import { buzz, showDialog } from '@/store';
 import type { PlayProps, SoloGameInfo } from '@/types';
 
 const GAME = 'g2048';
@@ -147,9 +147,9 @@ export function G2048Play({ settings, onBack }: PlayProps) {
   const restart = () => setView((v) => startGame(v.state.size, v.moveNo + 1));
   const askRestart = () => {
     if (isFresh(state) || status === 'over') return restart();
-    Alert.alert('Chơi ván mới?', 'Ván đang chơi sẽ bị bỏ, điểm của ván vẫn được tính kỷ lục.', [
-      { text: 'Không', style: 'cancel' },
-      { text: 'Ván mới', style: 'destructive', onPress: restart },
+    showDialog('Chơi ván mới?', 'Ván đang chơi sẽ bị bỏ, điểm của ván vẫn được tính kỷ lục.', [
+      { label: 'Không', kind: 'cancel' },
+      { label: 'Ván mới', kind: 'destructive', onPress: restart },
     ]);
   };
 
@@ -205,9 +205,10 @@ export function G2048Play({ settings, onBack }: PlayProps) {
       panHandlers={pan.panHandlers}
       controls={
         <>
-          <Button label={`Đi lại (còn ${state.undoLeft})`} icon="undo" layout="stack" onPress={doUndo} disabled={!undoable} style={styles.flex} />
+          <Button label="Đi lại" left={state.undoLeft} icon="undo" layout="stack" onPress={doUndo} disabled={!undoable} style={styles.flex} />
           <Button
-            label={thinking ? 'Đang nghĩ…' : `Gợi ý (còn ${state.hintLeft})`}
+            label={thinking ? 'Đang nghĩ…' : 'Gợi ý'}
+            left={state.hintLeft}
             icon="hint"
             layout="stack"
             onPress={askHint}

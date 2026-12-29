@@ -2,6 +2,44 @@
 
 Mỗi đợt nâng cấp một mục. Chỉ đánh dấu `[x]` khi đã làm xong **và** đã kiểm tra.
 
+## Sửa giao diện theo bộ quy tắc ui-ux-pro-max (xong 29/12/2026)
+
+Skill cài ở `.claude/skills/ui-ux-pro-max`. Giữ phong cách "phòng chơi" tối ([giao-dien.md](giao-dien.md)); chỉ dùng skill để soát lỗi và sửa.
+
+### 1. Trang chủ
+
+- [x] Nhóm có số game lẻ không còn để hở ô; trang ngắn lại, thấy nhiều game hơn trên một màn hình.
+- [x] Game giải đố còn ván dở có nhãn "Đang dở" ngay trên ô game.
+- [x] Chữ trên ảnh bìa đủ tương phản (4.5:1) ở mọi màu bìa.
+
+### 2. Hộp thoại
+
+- [x] Thay 8 hộp thoại xám của hệ điều hành bằng hộp thoại theo tông của app; nút phá bỏ (Thoát, Xin thua, Ván mới) có màu riêng.
+
+### 3. Màn hình thiết lập
+
+- [x] Các mức bấm giờ hiện đủ, không bị cắt ở mép phải.
+- [x] Kỷ lục và Rung gọn thành một dòng; Rung dùng công tắc.
+
+### 4. Màn hình chơi
+
+- [x] Số ván thắng có biểu tượng cúp; tên bên chưa tới lượt nằm giữa thanh; dòng phụ ghi mức của máy.
+- [x] Số lượt còn lại (Đi lại, Gợi ý của 2048) thành huy hiệu, chữ trên nút không bị cắt.
+- [x] Ô ăn quan: dòng điểm đổi sang chữ tối, vì chữ trắng trên gỗ sáng chỉ đạt 1.7:1 (nay 6:1).
+- [x] Sửa lỗi có từ trước: Hậu trắng ăn quân đen (Mã, …) hoặc Tốt phong cấp khi ăn quân thì hiện thành Hậu đen.
+
+### 5. Thống kê
+
+- [x] Số liệu không bị co chữ, tên mức không rớt dòng; game chưa có ván nào có nút vào chơi.
+
+### 6. Chung
+
+- [x] Vùng chạm của nút chọn, viên chọn giờ, ô nhập số đủ 48dp; nút chọn có phản hồi khi nhấn.
+- [x] Bật "Xóa ảnh động" trong máy thì app bỏ hoạt ảnh trang trí.
+- [x] Cỡ chữ hệ thống 1,3 và 2 lần không vỡ bố cục; máy bảng không kéo giãn nội dung.
+- [x] Test mới; typecheck; toàn bộ test; chạy thử trên máy ảo, gồm màn hình nhỏ.
+- [x] Cập nhật `giao-dien.md`.
+
 ## Game giải đố, đợt 2: thử thách, thống kê, rung, gợi ý 2048 (xong 29/12/2026)
 
 Theo [giai-do.md](giai-do.md) mục 2 đến 4 và [luat-2048.md](luat-2048.md) mục 5.

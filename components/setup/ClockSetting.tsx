@@ -1,6 +1,6 @@
-// Mục "Bấm giờ": một hàng nút chọn: Tắt (mặc định), các mức có sẵn, Tùy chỉnh (docs/dong-ho.md).
+// Mục "Bấm giờ": các nút chọn: Tắt (mặc định), các mức có sẵn, Tùy chỉnh (docs/dong-ho.md).
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Chip } from '@/components/ui';
 import { SPACE } from '@/constants/theme';
@@ -17,8 +17,8 @@ export function ClockSetting({ value, onChange }: { value: TimeControl | null; o
 
   return (
     <Field label="Bấm giờ" note={note}>
-      {/* Hàng nút tràn ra hai mép bảng để cuộn ngang tự nhiên. */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.chips}>
+      {/* Xuống dòng thay vì cuộn ngang: thấy hết các mức, không mức nào bị cắt ở mép. */}
+      <View style={styles.chips}>
         <Chip
           label="Tắt"
           active={value === null}
@@ -46,7 +46,7 @@ export function ClockSetting({ value, onChange }: { value: TimeControl | null; o
             if (!value) onChange(TIME_PRESETS[2]);
           }}
         />
-      </ScrollView>
+      </View>
       {customMode && value ? (
         <View style={styles.customRow}>
           <NumberField
@@ -66,7 +66,6 @@ export function ClockSetting({ value, onChange }: { value: TimeControl | null; o
 }
 
 const styles = StyleSheet.create({
-  scroll: { marginHorizontal: -SPACE.lg },
-  chips: { gap: SPACE.sm, paddingHorizontal: SPACE.lg },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm },
   customRow: { flexDirection: 'row', gap: SPACE.md },
 });

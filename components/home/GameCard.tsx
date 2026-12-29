@@ -1,4 +1,4 @@
-// Thẻ một game trên màn hình chính (lưới 2 cột): ảnh bìa, tên, mô tả ngắn.
+// Ô một game trên màn hình chính: ảnh bìa phủ kín, tên ở đáy, nhãn "Đang dở" khi game giải đố còn ván chưa xong.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { GameArt } from '@/components/games/GameArt';
@@ -6,42 +6,41 @@ import { FONT, RADIUS, SPACE, cardShadow } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { GameInfo } from '@/types';
 
-export function GameCard({ game, onPress }: { game: GameInfo; onPress: () => void }) {
+export function GameCard({ game, wide, saved, onPress }: { game: GameInfo; /** Ô ở hàng 2 ô: biểu tượng và chữ lớn hơn. */ wide: boolean; saved: boolean; onPress: () => void }) {
   const t = useTheme();
-  // Ô lưới không có lề trong (viền nằm ở thẻ bên trong), để hai cột luôn rộng bằng nhau.
   return (
-    <View style={styles.cell}>
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={`${game.title}. ${game.subtitle}`}
-        style={({ pressed }) => [
-          styles.card,
-          { backgroundColor: t.surface, borderColor: t.border },
-          cardShadow(t, 2),
-          pressed && styles.pressed,
-        ]}
-      >
-        <GameArt id={game.id} iconSize={64} style={styles.art} />
-        <View style={styles.body}>
-          <Text style={[styles.title, { color: t.text }]} numberOfLines={1}>
-            {game.title}
-          </Text>
-          <Text style={[styles.sub, { color: t.textMuted }]} numberOfLines={2}>
-            {game.subtitle}
-          </Text>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${game.title}. ${game.subtitle}${saved ? '. Có ván đang chơi dở' : ''}`}
+      style={({ pressed }) => [styles.card, { backgroundColor: t.surface }, cardShadow(t, 2), pressed && styles.pressed]}
+    >
+      <GameArt id={game.id} iconSize={wide ? 68 : 54} scrim="bottom" style={styles.art}>
+        {/* Khoảng trên dành cho biểu tượng; tên dài hoặc chữ hệ thống to thì ô cao thêm, không đè lên biểu tượng. */}
+        <View style={{ height: wide ? 100 : 84 }}>
+          {saved ? (
+            <View style={[styles.badge, { backgroundColor: t.primary }]}>
+              <Text style={[styles.badgeText, { color: t.primaryText }]} maxFontSizeMultiplier={1.3}>
+                Đang dở
+              </Text>
+            </View>
+          ) : null}
         </View>
-      </Pressable>
-    </View>
+        <Text style={[styles.title, wide && styles.titleWide, { color: t.onArt }]} numberOfLines={2}>
+          {game.title}
+        </Text>
+      </GameArt>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  cell: { flex: 1 },
-  card: { flex: 1, borderRadius: RADIUS.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
-  art: { height: 108 },
-  body: { padding: SPACE.md, gap: 2 },
-  title: { fontSize: FONT.bodyLg + 1, fontWeight: '800' },
-  sub: { fontSize: FONT.small, lineHeight: 18, minHeight: 36 },
+  card: { flex: 1, borderRadius: RADIUS.lg, overflow: 'hidden' },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.97 }] },
+  art: { flex: 1 },
+  title: { flexGrow: 1, textAlignVertical: 'bottom', fontSize: FONT.body, fontWeight: '700', textAlign: 'center', paddingHorizontal: SPACE.xs, paddingBottom: SPACE.md },
+  titleWide: { fontSize: FONT.title, fontWeight: '800' },
+  // Nhãn áp sát góc trên, nằm trọn phía trên biểu tượng.
+  badge: { position: 'absolute', top: 0, left: 0, borderBottomRightRadius: RADIUS.md, paddingLeft: SPACE.md, paddingRight: SPACE.sm, paddingVertical: 2 },
+  badgeText: { fontSize: FONT.caption, lineHeight: 16, fontWeight: '800', includeFontPadding: false },
 });
