@@ -17,7 +17,8 @@ export type IconName =
   | 'book'
   | 'trophy'
   | 'settings'
-  | 'expand';
+  | 'expand'
+  | 'tap';
 
 export function Icon({ name, size = 22, color, strokeWidth = 2 }: { name: IconName; size?: number; color: string; strokeWidth?: number }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -100,6 +101,12 @@ export function Icon({ name, size = 22, color, strokeWidth = 2 }: { name: IconNa
           <Path d="M4 7h9M17 7h3M4 17h3M11 17h9" {...p} />
           <Circle cx={15} cy={7} r={2} {...p} />
           <Circle cx={9} cy={17} r={2} {...p} />
+        </>
+      )}
+      {name === 'tap' && (
+        <>
+          <Circle cx={12} cy={12} r={3.5} fill={color} />
+          <Circle cx={12} cy={12} r={8.5} {...p} />
         </>
       )}
       {name === 'expand' && <Path d="M6 9l6 6 6-6" {...p} />}

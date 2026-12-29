@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Dò mìn: quả mìn</title>
+  <path d="M50 10v80M10 50h80M22 22l56 56M78 22 22 78" stroke="#B9AFA2" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <circle cx="50" cy="50" r="27" fill="#D8CFC2" stroke="#8D8377" stroke-width="3"/>
+  <circle cx="50" cy="50" r="10" fill="#5A5048"/>
+  <circle cx="41" cy="39" r="6" fill="#FFFFFF"/>
+</svg>

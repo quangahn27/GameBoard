@@ -22,8 +22,12 @@ export interface GameResult {
   game: string;
   board: string;
   won: boolean;
-  score: number;
-  bestTile: number;
+  /** 2048: điểm và ô lớn nhất. */
+  score?: number;
+  bestTile?: number;
+  /** Dò mìn, Sudoku: thời gian chơi, và ván có được tính kỷ lục không (không dùng trợ giúp). */
+  timeMs?: number;
+  clean?: boolean;
 }
 
 export interface BestScore {
@@ -31,7 +35,31 @@ export interface BestScore {
   bestTile: number;
 }
 
-const SCHEMA_VERSION = 1;
+/**
+ * Các bước nâng cấp cơ sở dữ liệu, bước thứ i đưa từ phiên bản i lên i + 1 (`PRAGMA user_version`). Chỉ thêm bước
+ * mới ở cuối, không sửa bước cũ: máy đã cài app chỉ chạy các bước còn thiếu, dữ liệu đã lưu giữ nguyên.
+ */
+const MIGRATIONS = [
+  `CREATE TABLE saves (
+    slot TEXT PRIMARY KEY NOT NULL,
+    version INTEGER NOT NULL,
+    summary TEXT NOT NULL,
+    data TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE results (
+    id TEXT PRIMARY KEY NOT NULL,
+    game TEXT NOT NULL,
+    board TEXT NOT NULL,
+    won INTEGER NOT NULL,
+    score INTEGER NOT NULL,
+    best_tile INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX results_by_game ON results (game, board);`,
+  `ALTER TABLE results ADD COLUMN time_ms INTEGER;
+  ALTER TABLE results ADD COLUMN clean INTEGER NOT NULL DEFAULT 1;`,
+];
 
 export interface Store {
   /** null khi không có ván dở, hoặc ván do bản app có `version` khác lưu. */
@@ -42,37 +70,14 @@ export interface Store {
   clearSave(slot: string, result?: GameResult): void;
   /** Điểm cao nhất và ô lớn nhất, bỏ qua ván `exceptId`. null khi chưa có ván nào có điểm. */
   bestScore(game: string, board: string, exceptId?: string): BestScore | null;
+  /** Thời gian thắng nhanh nhất (ms) của các ván không dùng trợ giúp, bỏ qua ván `exceptId`. */
+  bestTime(game: string, board: string, exceptId?: string): number | null;
 }
 
 export function createStore(db: SqlDb, now: () => number = Date.now): Store {
   // WAL + NORMAL: ghi sau mỗi nước mà không phải chờ đĩa. Mất điện đột ngột thì mất nhiều nhất vài nước cuối.
   db.execSync('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
   const current = db.getFirstSync<{ user_version: number }>('PRAGMA user_version', [])?.user_version ?? 0;
-  if (current < SCHEMA_VERSION) {
-    db.execSync(`
-      BEGIN;
-      CREATE TABLE IF NOT EXISTS saves (
-        slot TEXT PRIMARY KEY NOT NULL,
-        version INTEGER NOT NULL,
-        summary TEXT NOT NULL,
-        data TEXT NOT NULL,
-        updated_at INTEGER NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS results (
-        id TEXT PRIMARY KEY NOT NULL,
-        game TEXT NOT NULL,
-        board TEXT NOT NULL,
-        won INTEGER NOT NULL,
-        score INTEGER NOT NULL,
-        best_tile INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS results_by_game ON results (game, board);
-      PRAGMA user_version = ${SCHEMA_VERSION};
-      COMMIT;
-    `);
-  }
-
   const transaction = (task: () => void) => {
     db.execSync('BEGIN');
     try {
@@ -83,10 +88,25 @@ export function createStore(db: SqlDb, now: () => number = Date.now): Store {
       throw e;
     }
   };
+  for (let v = current; v < MIGRATIONS.length; v++) {
+    transaction(() => db.execSync(`${MIGRATIONS[v]} PRAGMA user_version = ${v + 1};`));
+  }
+
   const putResult = (r: GameResult) =>
     db.runSync(
-      'INSERT OR REPLACE INTO results (id, game, board, won, score, best_tile, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [r.id, r.game, r.board, r.won ? 1 : 0, r.score, r.bestTile, now()],
+      `INSERT OR REPLACE INTO results (id, game, board, won, score, best_tile, time_ms, clean, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        r.id,
+        r.game,
+        r.board,
+        r.won ? 1 : 0,
+        r.score ?? 0,
+        r.bestTile ?? 0,
+        r.timeMs === undefined ? null : Math.round(r.timeMs),
+        r.clean === false ? 0 : 1,
+        now(),
+      ],
     );
 
   return {
@@ -126,6 +146,13 @@ export function createStore(db: SqlDb, now: () => number = Date.now): Store {
         [game, board, exceptId],
       );
       return row && row.score !== null && row.tile !== null ? { score: row.score, bestTile: row.tile } : null;
+    },
+    bestTime(game, board, exceptId = '') {
+      const row = db.getFirstSync<{ ms: number | null }>(
+        'SELECT MIN(time_ms) AS ms FROM results WHERE game = ? AND board = ? AND id <> ? AND won = 1 AND clean = 1',
+        [game, board, exceptId],
+      );
+      return row?.ms ?? null;
     },
   };
 }

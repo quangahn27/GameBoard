@@ -18,6 +18,7 @@ export interface Stat {
 export function SoloLayout({
   title,
   subtitle,
+  right,
   stats,
   note,
   boardRatio = 1,
@@ -29,6 +30,8 @@ export function SoloLayout({
 }: {
   title: string;
   subtitle?: string;
+  /** Bên phải thanh tiêu đề (ví dụ nút tạm dừng). */
+  right?: ReactNode;
   stats: Stat[];
   /** Dòng ghi chú dưới hàng thông số; `highlight` khi có việc đáng chú ý (ví dụ vừa lên cấp). */
   note?: { text: string; highlight?: boolean };
@@ -36,7 +39,7 @@ export function SoloLayout({
   boardRatio?: number;
   /** Vẽ bàn với chiều rộng đã tính sẵn (không gồm khung gỗ). */
   renderBoard: (width: number) => ReactNode;
-  /** Lớp phủ lên bàn (BoardCover) khi thắng / hết ván. */
+  /** Lớp phủ lên bàn: BoardCover khi thắng / hết ván, PauseCover khi tạm dừng. */
   cover?: ReactNode;
   /** Nhận thao tác vuốt ở cả vùng chơi, không chỉ trên bàn. */
   panHandlers?: GestureResponderHandlers;
@@ -50,7 +53,7 @@ export function SoloLayout({
     Math.min(area.w - 2 * SPACE.md - 2 * BOARD_FRAME, (area.h - 2 * SPACE.md - 2 * BOARD_FRAME) / boardRatio),
   );
   return (
-    <Screen header={<Header title={title} subtitle={subtitle} onBack={onBack} />}>
+    <Screen header={<Header title={title} subtitle={subtitle} onBack={onBack} right={right} />}>
       <View style={styles.play} {...panHandlers}>
         <View style={styles.stats}>
           {stats.map((s) => (
@@ -69,7 +72,13 @@ export function SoloLayout({
         </View>
         {note ? (
           <View style={[styles.note, { backgroundColor: note.highlight ? t.primary : t.surfaceAlt }]}>
-            <Text style={[styles.noteText, { color: note.highlight ? t.primaryText : t.textMuted }]} accessibilityLiveRegion="polite">
+            {/* Luôn một dòng: chữ dài thì nhỏ lại, để bàn không co giãn khi đổi ghi chú. */}
+            <Text
+              style={[styles.noteText, { color: note.highlight ? t.primaryText : t.textMuted }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              accessibilityLiveRegion="polite"
+            >
               {note.text}
             </Text>
           </View>
@@ -96,7 +105,7 @@ const styles = StyleSheet.create({
   stat: { flex: 1, borderRadius: RADIUS.md, borderWidth: 1, paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, alignItems: 'center' },
   statLabel: { fontSize: FONT.caption, fontWeight: '700', letterSpacing: 1 },
   statValue: { fontSize: FONT.h2, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  note: { alignSelf: 'center', marginTop: SPACE.sm, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.lg, paddingVertical: 6 },
+  note: { alignSelf: 'center', marginTop: SPACE.sm, marginHorizontal: SPACE.md, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.lg, paddingVertical: 6 },
   noteText: { fontSize: FONT.small, fontWeight: '700', textAlign: 'center' },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   controls: { flexDirection: 'row', gap: SPACE.sm, paddingHorizontal: SPACE.md, paddingTop: SPACE.sm, paddingBottom: SPACE.sm },

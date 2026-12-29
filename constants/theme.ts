@@ -56,6 +56,14 @@ export interface Theme {
   tileBoard: string;
   tileEmpty: string;
   tiles: ReadonlyArray<readonly [bg: string, fg: string]>;
+  /** Dò mìn: ô đóng (nền, cạnh sáng, cạnh tối), ô đã mở, đường kẻ, ô mìn vừa trúng, và màu số 1 đến 8. */
+  mineClosed: string;
+  mineClosedLight: string;
+  mineClosedDark: string;
+  mineOpen: string;
+  mineLine: string;
+  mineHit: string;
+  mineNumbers: readonly string[];
 }
 
 /** Font có chân, chỉ dùng cho tên app (Noto Serif trên Android, đủ dấu tiếng Việt). */
@@ -128,6 +136,13 @@ export const THEME: Theme = {
     ['#93407F', '#FFFFFF'],
     ['#5B3350', '#FFFFFF'],
   ],
+  mineClosed: '#A88458',
+  mineClosedLight: '#CBA877',
+  mineClosedDark: '#77593A',
+  mineOpen: '#2A211A',
+  mineLine: '#43372B',
+  mineHit: '#B3261E',
+  mineNumbers: ['#79A6FF', '#7FCB9B', '#FF7A88', '#C0A2FF', '#FFB45E', '#5FD0D6', '#F4EFE8', '#A69C90'],
 };
 
 /** Bóng đổ của thẻ (Android dùng elevation). */

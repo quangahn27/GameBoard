@@ -1,7 +1,7 @@
-import type { MatchSettings } from '@/libs/match/session';
+import type { Difficulty, MatchSettings } from '@/libs/match/session';
 import type { BestScore } from '@/libs/storage/store';
 
-export type GameId = 'caro' | 'chess' | 'xiangqi' | 'codam' | 'colat' | 'oanquan' | 'coganh' | 'coup' | 'g2048';
+export type GameId = 'caro' | 'chess' | 'xiangqi' | 'codam' | 'colat' | 'oanquan' | 'coganh' | 'coup' | 'g2048' | 'domin';
 
 /** Nhóm ở màn hình chính: cờ quốc tế, trò chơi dân gian, giải đố. */
 export type GameGroup = 'intl' | 'folk' | 'puzzle';
@@ -59,8 +59,12 @@ export interface SoloGameInfo extends GameInfoBase {
   kind: 'solo';
   /** Phiên bản dữ liệu ván dở. Tăng khi đổi dạng dữ liệu: ván do bản app cũ lưu sẽ bị bỏ. */
   saveVersion: number;
-  /** Kỷ lục viết thành chữ ở màn hình thiết lập. */
-  bestLabel: (b: BestScore) => string;
+  /** Các mức khó, nếu game có. `note`: ghi chú khi đang chọn mức đó. */
+  difficulties?: Array<Option<Difficulty> & { note: string }>;
+  /** Kỷ lục là điểm cao nhất (kèm cách viết thành chữ) hay thời gian thắng nhanh nhất. */
+  record: { by: 'score'; label: (b: BestScore) => string } | { by: 'time' };
+  /** Kỷ lục tính riêng cho từng giá trị này (cỡ bàn, độ khó…). Đã dùng để lưu nên không đổi cách viết. */
+  boardKey: (s: GameSettings) => string;
 }
 
 /** Thông tin một game (dữ liệu thuần, không có component): menu và màn hình thiết lập dùng. */

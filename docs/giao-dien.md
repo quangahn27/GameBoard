@@ -28,7 +28,7 @@ Màn hình chơi của game hai bên (`components/match/PlayLayout.tsx`), từ t
 5. Thanh của bạn (Người 1).
 6. Hàng nút có biểu tượng: Đi lại, Gợi ý, Hòa, Xin thua. Khi ván kết thúc, hàng này còn Đi lại và Ván tiếp.
 
-Màn hình chơi của game một người (`components/solo/SoloLayout.tsx`): thanh tiêu đề, hàng thông số (điểm, kỷ lục), bàn trong khung gỗ, hàng nút. Thắng hoặc hết ván thì hiện lớp phủ trên bàn (`BoardCover`).
+Màn hình chơi của game một người (`components/solo/SoloLayout.tsx`): thanh tiêu đề, hàng thông số (điểm hoặc thời gian, kỷ lục), dòng ghi chú, bàn trong khung gỗ, hàng nút. 2048 thắng hoặc hết ván thì hiện lớp phủ trên bàn (`BoardCover`); dò mìn thì ghi kết quả ở dòng ghi chú để còn xem lại bàn. Tạm dừng thì che bàn (`PauseCover`).
 
 ## 3. Cấu trúc thư mục
 
@@ -37,7 +37,7 @@ Cấu trúc theo app thật (theone_app): expo-router, alias `@/`, zustand. App 
 ```
 app/                      Định tuyến (expo-router): _layout, index, [game]/index, [game]/play
 components/
-  ui/                     Component cơ bản: Button, Chip, Header, Icon, Screen, Segmented, WoodPanel
+  ui/                     Component cơ bản: Button, Chip, Header, Icon, Pause, Screen, Segmented, WoodPanel
   home/                   Màn hình chính: HomeScreen, HomeHeader, QuickPlay, GameSection, GameCard
   setup/                  Thiết lập ván: SetupScreen, Field, ClockSetting, NumberField, RulesPanel
   match/                  Phần chung màn hình chơi: PlayLayout, PlayerBar, ClockFace, StatusPill,
@@ -49,13 +49,13 @@ components/
 constants/
   theme.ts                Bảng màu (THEME), SPACE, RADIUS, FONT
   games.ts                Danh mục game (dữ liệu thuần): tên, nhóm, mặc định, lựa chọn, luật tóm tắt
-hooks/                    useMatch (logic chung của ván hai bên), useSoloInfo (ván dở, kỷ lục), useTheme,
-                          useBackHandler, useFlipAnim
+hooks/                    useMatch (logic chung của ván hai bên), useSoloInfo (ván dở, kỷ lục),
+                          useSoloClock (đồng hồ đếm lên), useTheme, useBackHandler, useFlipAnim
 libs/
   engines/<id>/           Luật và AI từng game (thuần TypeScript, chạy được trong worklet và Node)
   match/                  clock.ts, session.ts: logic thuần của đồng hồ và phiên chơi
   storage/                Lưu ván dở và kết quả của game giải đố (expo-sqlite)
-  rng.ts, format.ts       Bộ sinh ngẫu nhiên có hạt; định dạng số
+  rng.ts, format.ts       Bộ sinh ngẫu nhiên có hạt; định dạng số, thời gian
   aiWorker.ts             Chạy AI ở luồng riêng
 store/settingsStore.ts    Thiết lập đang chọn của từng game và game vừa chơi, chỉ giữ trong bộ nhớ
 types/index.ts            GameId, GameInfo, GameSettings, PlayProps

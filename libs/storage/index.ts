@@ -24,6 +24,8 @@ export const writeSave = (slot: string, version: number, save: SavedGame, result
 export const clearSave = (slot: string, result?: GameResult): void => attempt((s) => s.clearSave(slot, result), undefined);
 export const bestScore = (game: string, board: string, exceptId?: string): BestScore | null =>
   attempt((s) => s.bestScore(game, board, exceptId), null);
+export const bestTime = (game: string, board: string, exceptId?: string): number | null =>
+  attempt((s) => s.bestTime(game, board, exceptId), null);
 
 /** Mã ngẫu nhiên cho một ván. */
 export const newGameId = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;

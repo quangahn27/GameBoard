@@ -2,6 +2,29 @@
 
 Mỗi đợt nâng cấp một mục. Chỉ đánh dấu `[x]` khi đã làm xong **và** đã kiểm tra.
 
+## Game giải đố, đợt 1b: dò mìn (xong 29/12/2026)
+
+Theo [luat-do-min.md](luat-do-min.md). Bàn dọc vừa màn hình: 9×9, 10×14, 12×18.
+
+### 1. Khung chung
+
+- [x] Đồng hồ đếm lên; tạm dừng bằng nút hoặc khi app xuống nền; che bàn khi tạm dừng.
+- [x] Lưu thời gian và "có dùng gợi ý không" vào kết quả; kỷ lục thời gian. Dữ liệu 2048 đã lưu vẫn giữ nguyên.
+- [x] Màn thiết lập: độ khó cho game một người.
+
+### 2. Dò mìn
+
+- [x] Engine: đặt mìn sau lần chạm đầu, mở lan, cắm cờ, mở nhanh, thắng, thua.
+- [x] Bộ suy luận chỉ dùng phần người chơi nhìn thấy; bàn "Không cần đoán"; gợi ý kèm lý do.
+- [x] Bàn: chạm để mở, giữ để cắm cờ, nút đổi Mở / Cắm cờ, trượt ra ngoài để hủy; hai ngón chạm chồng nhau không mất lần nào.
+- [x] Màn chơi: mìn còn lại, thời gian, kỷ lục; báo thắng, thua; chơi tiếp ván dở.
+
+### 3. Kiểm tra và tài liệu
+
+- [x] Test engine, bộ suy luận, phần lưu; typecheck; toàn bộ test.
+- [x] Chạy thử trên máy ảo: mở bàn cả 3 mức; thắng, thua, gợi ý, tạm dừng, tắt app rồi chơi tiếp; 2048 và cờ vua (có bấm giờ) vẫn như cũ; dữ liệu 2048 của bản trước mở được.
+- [x] Cập nhật `luat-do-min.md`, `giai-do.md`, `giao-dien.md`.
+
 ## 2048: ô mới tăng theo cấp (xong 29/12/2026)
 
 **Yêu cầu:** chơi lên cao mà ô mới vẫn chỉ là 2 và 4 thì quá lâu. Giá trị ô mới phải tăng theo cấp.

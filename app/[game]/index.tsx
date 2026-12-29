@@ -14,7 +14,7 @@ export default function GameSetupRoute() {
   const id = (info?.id ?? 'chess') as GameId;
   const settings = useGameSettings(id);
   const setSettings = useSettingsStore((s) => s.setSettings);
-  const { saved, best } = useSoloInfo(info ?? GAMES[0], settings.mode);
+  const { saved, best } = useSoloInfo(info ?? GAMES[0], settings);
   if (!info) return <Redirect href="/" />;
 
   const play = () => router.push({ pathname: '/[game]/play', params: { game: id } });

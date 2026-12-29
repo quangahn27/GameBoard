@@ -1,10 +1,10 @@
 // Khung chung của màn hình chơi mọi game: tiêu đề, thanh hai người chơi (kèm đồng hồ), dòng trạng thái,
 // bàn cờ tự co theo màn hình, hàng nút (đi lại, gợi ý, hòa, xin thua / ván tiếp).
 import { type ReactNode, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Button, Header, Icon, Screen } from '@/components/ui';
-import { FONT, SPACE, TOUCH } from '@/constants/theme';
+import { Button, Header, PauseButton, PauseCover, Screen } from '@/components/ui';
+import { SPACE } from '@/constants/theme';
 import type { Match } from '@/hooks/useMatch';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -86,24 +86,7 @@ export function PlayLayout<Side extends string>({
           title={title}
           subtitle={`${m.vsAI ? 'Chơi với máy' : '2 người'} · ${draws} ván hòa`}
           onBack={m.leave}
-          right={
-            m.clock ? (
-              <Pressable
-                onPress={m.pause}
-                disabled={!m.canPause}
-                accessibilityRole="button"
-                accessibilityLabel="Tạm dừng"
-                hitSlop={4}
-                style={({ pressed }) => [
-                  styles.iconBtn,
-                  { backgroundColor: t.surface, borderColor: t.border },
-                  (pressed || !m.canPause) && { opacity: m.canPause ? 0.6 : 0.35 },
-                ]}
-              >
-                <Icon name="pause" size={20} color={t.text} />
-              </Pressable>
-            ) : null
-          }
+          right={m.clock ? <PauseButton onPress={m.pause} disabled={!m.canPause} /> : null}
         />
       }
     >
@@ -127,14 +110,7 @@ export function PlayLayout<Side extends string>({
                 <View importantForAccessibility={m.paused ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={m.paused}>
                   {renderBoard(boardWidth)}
                 </View>
-                {m.paused ? (
-                  <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: t.surface }]}>
-                    <Icon name="pause" size={40} color={t.textMuted} />
-                    <Text style={[styles.coverTitle, { color: t.text }]}>Đã tạm dừng</Text>
-                    <Text style={[styles.coverSub, { color: t.textMuted }]}>Đồng hồ đang dừng. Bàn cờ được che lại.</Text>
-                    <Button label="Tiếp tục" icon="play" variant="primary" onPress={m.resume} style={styles.coverBtn} />
-                  </View>
-                ) : null}
+                {m.paused ? <PauseCover sub="Đồng hồ đang dừng. Bàn cờ được che lại." onResume={m.resume} /> : null}
               </View>
             </BoardFrame>
           ) : null}
@@ -181,11 +157,6 @@ export function PlayLayout<Side extends string>({
 }
 
 const styles = StyleSheet.create({
-  iconBtn: { width: TOUCH - 4, height: TOUCH - 4, borderRadius: (TOUCH - 4) / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  cover: { alignItems: 'center', justifyContent: 'center', padding: SPACE.xl, gap: SPACE.sm },
-  coverTitle: { fontSize: FONT.h2, fontWeight: '700' },
-  coverSub: { fontSize: FONT.body, textAlign: 'center' },
-  coverBtn: { marginTop: SPACE.md, alignSelf: 'stretch' },
   middle: { flex: 1, justifyContent: 'center' },
   boardArea: { alignItems: 'center' },
   controls: { flexDirection: 'row', gap: SPACE.sm, paddingHorizontal: SPACE.md, paddingTop: SPACE.sm, paddingBottom: SPACE.sm },

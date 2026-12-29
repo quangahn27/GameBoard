@@ -2,6 +2,7 @@
 // Component của từng game (biểu tượng, màn hình chơi) ở components/games/index.tsx.
 // Thêm game: viết engine trong libs/engines/<id>/, component trong components/games/<id>/, rồi thêm
 // một mục ở đây và một mục ở components/games/index.tsx.
+import { CONFIGS } from '@/libs/engines/domin/engine';
 import { formatNumber, formatTile } from '@/libs/format';
 import { tcLabel } from '@/libs/match/clock';
 import type { GameId, GameInfo, GameSettings } from '@/types';
@@ -13,6 +14,8 @@ const base = (firstSide: string, extra?: Partial<GameSettings>): GameSettings =>
   clock: null,
   ...extra,
 });
+
+const DIFFICULTY_LABEL = { easy: 'Dễ', medium: 'Vừa', hard: 'Khó' } as const;
 
 const damSize = (s: GameSettings) => (s.mode === '8x8' ? 8 : 10);
 
@@ -191,7 +194,8 @@ export const GAMES: GameInfo[] = [
     group: 'puzzle',
     defaults: base('', { mode: '4x4' }),
     saveVersion: 1,
-    bestLabel: (b) => `${formatNumber(b.score)} điểm · ô lớn nhất ${formatTile(b.bestTile)}`,
+    record: { by: 'score', label: (b) => `${formatNumber(b.score)} điểm · ô lớn nhất ${formatTile(b.bestTile)}` },
+    boardKey: (s) => s.mode ?? '4x4',
     modes: {
       label: 'Bàn',
       options: [
@@ -201,6 +205,33 @@ export const GAMES: GameInfo[] = [
     },
     rules: () =>
       'Vuốt lên, xuống, trái hoặc phải để trượt mọi ô về phía đó. Hai ô cùng số chạm nhau thì ghép thành một ô gấp đôi, và cộng số đó vào điểm; mỗi ô chỉ ghép một lần trong một nước. Sau mỗi nước có thêm một ô mới: ở cấp 1 là 2 hoặc 4. Khi ô lớn nhất đạt 1024, 2048, 4096… thì lên một cấp: ô mới lớn gấp đôi, và các ô nhỏ hơn được nâng lên cho bằng. Ghép được ô 2048 là thắng, rồi có thể chơi tiếp để lên cấp cao hơn. Kín bàn mà không còn hai ô cạnh nhau cùng số thì hết ván. Mỗi ván được đi lại 3 lần.',
+  },
+  {
+    id: 'domin',
+    title: 'Dò mìn',
+    subtitle: 'Đọc số để tránh mìn',
+    kind: 'solo',
+    group: 'puzzle',
+    defaults: base('', { difficulty: 'easy', variant: 'safe' }),
+    saveVersion: 1,
+    record: { by: 'time' },
+    boardKey: (s) => `${s.difficulty}:${s.variant}`,
+    difficulties: (['easy', 'medium', 'hard'] as const).map((value) => {
+      const { cols, rows, mines } = CONFIGS[value];
+      return { value, label: DIFFICULTY_LABEL[value], note: `Bàn ${cols}×${rows}, ${mines} mìn.` };
+    }),
+    choices: [
+      {
+        key: 'variant',
+        label: 'Kiểu bàn',
+        options: [
+          { value: 'safe', label: 'Không cần đoán', note: 'Từ lần chạm đầu luôn suy luận được tới hết bàn.' },
+          { value: 'random', label: 'Ngẫu nhiên', tag: 'ngẫu nhiên', note: 'Có lúc phải đoán, như dò mìn trên máy tính.' },
+        ],
+      },
+    ],
+    rules: () =>
+      'Mở hết các ô không có mìn là thắng, mở trúng mìn là thua. Số trên ô là số mìn trong 8 ô quanh nó; ô trống thì quanh nó không có mìn và các ô đó tự mở. Lần chạm đầu luôn an toàn. Chạm để mở; giữ 0,3 giây để cắm hoặc bỏ cờ ở ô bạn nghi có mìn (nút dưới bàn đổi hai thao tác này cho nhau). Chạm vào số đã đủ cờ quanh nó thì mở luôn các ô còn lại, cắm cờ sai thì có thể trúng mìn. Kỷ lục là thời gian thắng nhanh nhất, không tính ván có dùng gợi ý.',
   },
 ];
 
@@ -214,11 +245,12 @@ export function gameInfo(id: string): GameInfo | undefined {
   return GAMES.find((g) => g.id === (id as GameId));
 }
 
-const DIFFICULTY_LABEL = { easy: 'Dễ', medium: 'Vừa', hard: 'Khó' } as const;
-
-/** Tóm tắt thiết lập thành vài nhãn ngắn (thẻ "Chơi nhanh"): kiểu bàn và luật; game hai bên thêm đối thủ, độ khó, bấm giờ. */
+/**
+ * Tóm tắt thiết lập thành vài nhãn ngắn (thẻ "Chơi nhanh"): kiểu bàn và luật; game hai bên thêm đối thủ, độ khó, bấm
+ * giờ; game một người có nhiều mức thì thêm độ khó ở đầu.
+ */
 export function settingsSummary(info: GameInfo, s: GameSettings): string[] {
-  const parts: string[] = [];
+  const parts: string[] = info.kind === 'solo' && info.difficulties ? [DIFFICULTY_LABEL[s.difficulty]] : [];
   const mode = info.modes?.options.find((o) => o.value === (s.mode ?? info.modes!.options[0].value));
   const tags = (info.choices ?? []).flatMap((c) => c.options.find((o) => o.value === s[c.key])?.tag ?? []);
   const board = [...(mode ? [mode.label] : []), ...tags].join(' · ');

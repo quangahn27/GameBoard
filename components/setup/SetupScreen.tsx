@@ -1,6 +1,6 @@
 // Màn hình thiết lập ván, dùng chung cho mọi game: ảnh bìa game, bảng thiết lập, luật chơi thu gọn và hàng nút ghim
 // ở đáy. Bảng thiết lập gồm kiểu bàn và lựa chọn riêng của game; game hai bên thêm đối thủ, độ khó, quân cầm ở ván
-// đầu, bấm giờ; game một người thêm kỷ lục. Nội dung lấy từ danh mục game (constants/games.ts).
+// đầu, bấm giờ; game một người thêm độ khó (nếu có) và kỷ lục. Nội dung lấy từ danh mục game (constants/games.ts).
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,7 +8,7 @@ import { GameArt } from '@/components/games/GameArt';
 import { Button, Header, Icon, Screen, Segmented } from '@/components/ui';
 import { FONT, RADIUS, SPACE, cardShadow } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import type { BestScore, SavedGame } from '@/libs/storage/store';
+import type { SavedGame } from '@/libs/storage/store';
 import type { Difficulty, Opponent } from '@/libs/match/session';
 import type { GameInfo, GameSettings } from '@/types';
 
@@ -39,9 +39,9 @@ export function SetupScreen({
 }: {
   game: GameInfo;
   settings: GameSettings;
-  /** Game một người: ván đang chơi dở, và kỷ lục của kiểu bàn đang chọn. */
+  /** Game một người: ván đang chơi dở, và kỷ lục (viết thành chữ) của thiết lập đang chọn. */
   saved?: SavedGame | null;
-  best?: BestScore | null;
+  best?: string | null;
   onChange: (s: GameSettings) => void;
   /** Bắt đầu ván mới. */
   onStart: () => void;
@@ -52,6 +52,7 @@ export function SetupScreen({
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const set = <K extends keyof GameSettings>(k: K, v: GameSettings[K]) => onChange({ ...settings, [k]: v });
+  const levels = game.kind === 'solo' ? game.difficulties : undefined;
   const divider = <View style={[styles.divider, { backgroundColor: t.border }]} />;
 
   return (
@@ -65,6 +66,11 @@ export function SetupScreen({
         </GameArt>
 
         <View style={[styles.panel, { backgroundColor: t.surface, borderColor: t.border }]}>
+          {levels ? (
+            <Field label="Độ khó" note={levels.find((d) => d.value === settings.difficulty)?.note}>
+              <Segmented label="Độ khó" options={levels} value={settings.difficulty} onChange={(v) => set('difficulty', v)} />
+            </Field>
+          ) : null}
           {game.modes ? (
             <Field label={game.modes.label}>
               <Segmented
@@ -83,13 +89,13 @@ export function SetupScreen({
               </Field>
             );
           })}
-          {game.modes || game.choices ? divider : null}
+          {levels || game.modes || game.choices ? divider : null}
 
           {game.kind === 'solo' ? (
             <Field label="Kỷ lục">
               <View style={styles.best}>
                 <Icon name="trophy" size={20} color={best ? t.primary : t.textMuted} />
-                <Text style={[styles.bestText, { color: best ? t.text : t.textMuted }]}>{best ? game.bestLabel(best) : 'Chưa có'}</Text>
+                <Text style={[styles.bestText, { color: best ? t.text : t.textMuted }]}>{best ?? 'Chưa có'}</Text>
               </View>
             </Field>
           ) : (

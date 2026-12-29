@@ -71,7 +71,7 @@ test('một ván ghi nhiều lần chỉ có một dòng, theo điểm mới nh�
 test('ghi lỗi giữa chừng thì không đổi gì, lần ghi sau vẫn được', () => {
   const { store } = open();
   store.writeSave('g2048', 1, { summary: 'cũ', data: 1 }, result('a', 10));
-  const broken = { ...result('a', 20), score: null as unknown as number };
+  const broken = { ...result('a', 20), board: null as unknown as string };
   assert.throws(() => store.writeSave('g2048', 1, { summary: 'mới', data: 2 }, broken));
   assert.deepEqual(store.loadSave('g2048', 1), { summary: 'cũ', data: 1 });
   store.writeSave('g2048', 1, { summary: 'mới', data: 2 }, result('a', 20));
@@ -93,4 +93,49 @@ test('đóng app mở lại: dữ liệu còn nguyên, tạo bảng lần hai kh
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('kỷ lục thời gian: nhanh nhất trong các ván thắng không dùng trợ giúp, theo từng kiểu bàn', () => {
+  const { store } = open();
+  const mine = (id: string, timeMs: number, over: Partial<GameResult> = {}): GameResult => ({
+    id,
+    game: 'domin',
+    board: 'easy:safe',
+    won: true,
+    timeMs,
+    clean: true,
+    ...over,
+  });
+  assert.equal(store.bestTime('domin', 'easy:safe'), null);
+  store.clearSave('domin', mine('a', 50000.7));
+  store.clearSave('domin', mine('b', 42000));
+  store.clearSave('domin', mine('thua', 1000, { won: false }));
+  store.clearSave('domin', mine('gợi ý', 2000, { clean: false }));
+  store.clearSave('domin', mine('khó', 3000, { board: 'hard:safe' }));
+  assert.equal(store.bestTime('domin', 'easy:safe'), 42000);
+  assert.equal(store.bestTime('domin', 'easy:safe', 'b'), 50001);
+  assert.equal(store.bestTime('domin', 'hard:safe'), 3000);
+  // Ván dò mìn không có điểm thì không lẫn vào kỷ lục điểm.
+  assert.equal(store.bestScore('domin', 'easy:safe'), null);
+});
+
+test('nâng cấp từ phiên bản 1 (bản app chỉ có 2048): ván dở và kỷ lục còn nguyên', () => {
+  const db = new DatabaseSync(':memory:');
+  // Đúng lược đồ mà bản đầu tiên đã tạo trên máy người chơi.
+  db.exec(`
+    CREATE TABLE saves (slot TEXT PRIMARY KEY NOT NULL, version INTEGER NOT NULL, summary TEXT NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL);
+    CREATE TABLE results (id TEXT PRIMARY KEY NOT NULL, game TEXT NOT NULL, board TEXT NOT NULL, won INTEGER NOT NULL, score INTEGER NOT NULL, best_tile INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+    CREATE INDEX results_by_game ON results (game, board);
+    INSERT INTO saves VALUES ('g2048', 1, '4×4 · 976 điểm', '{"id":"x"}', 5);
+    INSERT INTO results VALUES ('x', 'g2048', '4x4', 0, 976, 128, 5);
+    PRAGMA user_version = 1;
+  `);
+  const store = createStore(adapt(db));
+  assert.deepEqual(store.loadSave('g2048', 1), { summary: '4×4 · 976 điểm', data: { id: 'x' } });
+  assert.deepEqual(store.bestScore('g2048', '4x4'), { score: 976, bestTile: 128 });
+  store.clearSave('domin', { id: 'm', game: 'domin', board: 'easy:safe', won: true, timeMs: 9000, clean: true });
+  assert.equal(store.bestTime('domin', 'easy:safe'), 9000);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 2);
+  // Mở lần nữa: không nâng cấp lại.
+  assert.equal(createStore(adapt(db)).bestScore('g2048', '4x4')?.score, 976);
 });

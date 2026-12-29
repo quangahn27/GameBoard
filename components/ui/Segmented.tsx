@@ -11,14 +11,18 @@ export function Segmented<T extends string>({
   value,
   onChange,
   label,
+  layout = 'row',
 }: {
   options: Array<{ value: T; label: string; icon?: IconName }>;
   value: T;
   onChange: (v: T) => void;
   /** Tên nhóm cho trình đọc màn hình. */
   label?: string;
+  /** `stack`: biểu tượng trên, chữ dưới, cao bằng nút `stack` (hàng nút trong ván). */
+  layout?: 'row' | 'stack';
 }) {
   const t = useTheme();
+  const stack = layout === 'stack';
   return (
     <View style={[styles.segment, { backgroundColor: t.surfaceAlt }]} accessibilityRole="radiogroup" accessibilityLabel={label}>
       {options.map((o) => {
@@ -29,10 +33,13 @@ export function Segmented<T extends string>({
             onPress={() => onChange(o.value)}
             accessibilityRole="radio"
             accessibilityState={{ selected: active }}
-            style={[styles.item, active && { backgroundColor: t.primarySoft, borderColor: t.primary }]}
+            style={[styles.item, stack && styles.itemStack, active && { backgroundColor: t.primarySoft, borderColor: t.primary }]}
           >
             {o.icon ? <Icon name={o.icon} size={18} color={active ? t.primary : t.textMuted} /> : null}
-            <Text style={[styles.text, { color: active ? t.primary : t.textMuted }, active && styles.textActive]} numberOfLines={1}>
+            <Text
+              style={[styles.text, stack && styles.textStack, { color: active ? t.primary : t.textMuted }, active && styles.textActive]}
+              numberOfLines={1}
+            >
               {o.label}
             </Text>
           </Pressable>
@@ -56,6 +63,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
+  itemStack: { flexDirection: 'column', gap: 2, minHeight: 54 },
   text: { fontSize: FONT.body, fontWeight: '500' },
+  textStack: { fontSize: FONT.small },
   textActive: { fontWeight: '700' },
 });
