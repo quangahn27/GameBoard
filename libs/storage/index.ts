@@ -2,9 +2,9 @@
 // lưu gì. Lưu lỗi (hết bộ nhớ, tệp hỏng…) thì ghi cảnh báo rồi bỏ qua: game vẫn chơi được, chỉ là không lưu.
 import { openDatabaseSync } from 'expo-sqlite';
 
-import { type BestScore, type GameResult, type SavedGame, type Store, createStore } from './store.ts';
+import { type BestScore, type BoardStats, type DailyWin, type GameResult, type SavedGame, type Store, createStore } from './store.ts';
 
-export type { BestScore, GameResult, SavedGame } from './store.ts';
+export type { BestScore, BoardStats, DailyWin, GameResult, SavedGame } from './store.ts';
 
 let store: Store | null = null;
 
@@ -26,6 +26,10 @@ export const bestScore = (game: string, board: string, exceptId?: string): BestS
   attempt((s) => s.bestScore(game, board, exceptId), null);
 export const bestTime = (game: string, board: string, exceptId?: string): number | null =>
   attempt((s) => s.bestTime(game, board, exceptId), null);
+export const loadStats = (game: string): BoardStats[] => attempt((s) => s.stats(game), []);
+export const dailyWins = (): DailyWin[] => attempt((s) => s.dailyWins(), []);
+export const getPref = (key: string): string | null => attempt((s) => s.getPref(key), null);
+export const setPref = (key: string, value: string): void => attempt((s) => s.setPref(key, value), undefined);
 
 /** Mã ngẫu nhiên cho một ván. */
 export const newGameId = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;

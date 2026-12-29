@@ -1,12 +1,15 @@
 // Màn hình chơi dò mìn (docs/luat-do-min.md). Ván được lưu sau mỗi thao tác; mở lại màn hình thì chơi tiếp ván dở.
+// `daily`: đề thử thách của một ngày (docs/giai-do.md mục 3), lưu riêng với ván thường, thua thì chơi lại đúng bàn đó.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, StyleSheet, Vibration, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { DominBoard } from '@/components/games/domin/DominBoard';
 import { SoloLayout } from '@/components/solo/SoloLayout';
 import { Button, PauseButton, PauseCover, Segmented } from '@/components/ui';
 import { gameInfo } from '@/constants/games';
+import { useStreak } from '@/hooks/useDaily';
 import { useSoloClock } from '@/hooks/useSoloClock';
+import { dailyBoard, dailySeed, dailySlot, dayLabel } from '@/libs/daily';
 import {
   CONFIGS,
   type Hint,
@@ -16,6 +19,7 @@ import {
   holdCell,
   minesLeft,
   newGame,
+  newOpenedGame,
   parseState,
   progressOf,
   tapCell,
@@ -23,6 +27,7 @@ import {
 import { formatTime } from '@/libs/format';
 import { randomSeed } from '@/libs/rng';
 import { bestTime, clearSave, loadSave, newGameId, writeSave } from '@/libs/storage';
+import { buzz } from '@/store';
 import type { GameSettings, PlayProps, SoloGameInfo } from '@/types';
 
 const GAME = 'domin';
@@ -43,11 +48,21 @@ interface Game {
 
 const startGame = (s: Pick<State, 'difficulty' | 'noGuess'>): Game => ({ id: newGameId(), state: newGame(s.difficulty, s.noGuess, randomSeed()) });
 
+const startDaily = (day: string): Game => ({ id: newGameId(), state: newOpenedGame('medium', dailySeed(GAME, day)) });
+const slotOf = (daily: string | undefined) => (daily ? dailySlot(GAME) : GAME);
+
 /** Ván dở nếu có, không thì ván mới theo thiết lập. `timeMs`: thời gian đã chơi. */
-function openGame(settings: GameSettings): Game & { timeMs: number } {
-  const data = loadSave(GAME, INFO.saveVersion)?.data as { id?: unknown; state?: unknown; timeMs?: unknown } | null | undefined;
+function openGame(settings: GameSettings, daily: string | undefined): Game & { timeMs: number } {
+  const data = loadSave(slotOf(daily), INFO.saveVersion)?.data as
+    | { id?: unknown; state?: unknown; timeMs?: unknown; day?: unknown }
+    | null
+    | undefined;
   const state = parseState(data?.state);
-  if (state && typeof data?.id === 'string' && typeof data.timeMs === 'number' && data.timeMs >= 0) return { id: data.id, state, timeMs: data.timeMs };
+  // Ván thử thách của ngày khác thì bỏ.
+  if (state && data?.day === daily && typeof data?.id === 'string' && typeof data.timeMs === 'number' && data.timeMs >= 0) {
+    return { id: data.id, state, timeMs: data.timeMs };
+  }
+  if (daily) return { ...startDaily(daily), timeMs: 0 };
   return { ...startGame({ difficulty: settings.difficulty, noGuess: settings.variant !== 'random' }), timeMs: 0 };
 }
 
@@ -61,8 +76,8 @@ function hintText(h: Hint): string {
   return `${why}: ô xanh ${h.wrongFlag ? 'an toàn, cờ ở đó sai' : 'an toàn'}`;
 }
 
-export function DominPlay({ settings, onBack }: PlayProps) {
-  const [opened] = useState(() => openGame(settings));
+export function DominPlay({ settings, daily, onBack }: PlayProps) {
+  const [opened] = useState(() => openGame(settings, daily));
   const [game, setGame] = useState<Game>(opened);
   const [mode, setMode] = useState<TapMode>('open');
   // Gợi ý chỉ đúng với thế bàn lúc hỏi: `for` khác thế hiện tại thì bỏ.
@@ -71,20 +86,29 @@ export function DominPlay({ settings, onBack }: PlayProps) {
   const { status, helped } = state;
   const hint = asked?.for === state ? asked.hint : null;
   const playing = status === 'playing';
-  const over = status === 'won' || status === 'lost';
+  const won = status === 'won';
+  const over = won || status === 'lost';
   const cfg = CONFIGS[state.difficulty];
   const clock = useSoloClock(id, playing, opened.timeMs);
   const { read } = clock;
 
   // Lưu ván sau mỗi thao tác, khi tạm dừng (kể cả app xuống nền) và khi rời màn hình. Hết ván thì chỉ giữ kết quả.
+  // Ván thử thách thì luôn giữ, để mở lại xem được trong ngày; chỉ ghi kết quả khi thắng.
   // Đặt sau useSoloClock: lúc này đồng hồ của ván vừa xong đã dừng.
-  const board = INFO.boardKey({ ...settings, difficulty: state.difficulty, variant: state.noGuess ? 'safe' : 'random' });
+  const slot = slotOf(daily);
+  const board = daily ? dailyBoard(daily) : INFO.boardKey({ ...settings, difficulty: state.difficulty, variant: state.noGuess ? 'safe' : 'random' });
   const save = () => {
-    if (status === 'ready') return clearSave(GAME);
+    if (status === 'ready') return clearSave(slot);
     const timeMs = read();
-    if (over) return clearSave(GAME, { id, game: GAME, board, won: status === 'won', timeMs, clean: !helped });
+    const result = { id, game: GAME, board, won, timeMs, clean: !helped };
+    const progress = `đã mở ${progressOf(state)}%`;
+    if (daily) {
+      const summary = status === 'lost' ? 'trúng mìn' : progress;
+      return writeSave(slot, INFO.saveVersion, { summary, data: { id, state, timeMs, day: daily } }, won ? result : undefined);
+    }
+    if (over) return clearSave(slot, result);
     const label = INFO.difficulties?.find((d) => d.value === state.difficulty)?.label;
-    writeSave(GAME, INFO.saveVersion, { summary: `${label} · đã mở ${progressOf(state)}%`, data: { id, state, timeMs } });
+    writeSave(slot, INFO.saveVersion, { summary: `${label} · ${progress}`, data: { id, state, timeMs } });
   };
   const latestSave = useRef(save);
   useEffect(() => {
@@ -96,8 +120,9 @@ export function DominPlay({ settings, onBack }: PlayProps) {
   /** Kỷ lục của các ván khác. Ván này thắng nhanh hơn mà không dùng gợi ý thì chính nó là kỷ lục. */
   const bestOther = useMemo(() => bestTime(GAME, board, id), [board, id]);
   const time = clock.shown;
-  const isRecord = status === 'won' && !helped && (bestOther === null || time < bestOther);
+  const isRecord = won && !helped && (bestOther === null || time < bestOther);
   const best = isRecord ? time : bestOther;
+  const streak = useStreak(daily, won);
 
   // Tính từ thế mới nhất, không từ thế đang vẽ: hai lần chạm sát nhau thì lần sau không đè mất lần trước.
   const act = (f: (s: State) => State) =>
@@ -105,12 +130,12 @@ export function DominPlay({ settings, onBack }: PlayProps) {
       const next = f(g.state);
       return next === g.state ? g : { id: g.id, state: next };
     });
-  const restart = () => setGame(startGame(state));
+  const restart = () => setGame(daily ? startDaily(daily) : startGame(state));
   const askRestart = () => {
     if (!playing) return restart();
-    Alert.alert('Chơi ván mới?', 'Ván đang chơi sẽ bị bỏ.', [
+    Alert.alert(daily ? 'Chơi lại từ đầu?' : 'Chơi ván mới?', daily ? 'Vẫn là bàn này, đồng hồ về 0.' : 'Ván đang chơi sẽ bị bỏ.', [
       { text: 'Không', style: 'cancel' },
-      { text: 'Ván mới', style: 'destructive', onPress: restart },
+      { text: daily ? 'Chơi lại' : 'Ván mới', style: 'destructive', onPress: restart },
     ]);
   };
   const askHint = () => {
@@ -122,7 +147,8 @@ export function DominPlay({ settings, onBack }: PlayProps) {
   };
 
   const note = () => {
-    if (status === 'won') return `Thắng! ${formatTime(time)}${isRecord ? ' · kỷ lục mới' : helped ? ' · có gợi ý, không tính kỷ lục' : ''}`;
+    if (won && daily) return `Hoàn thành! ${formatTime(time)} · chuỗi ${streak} ngày`;
+    if (won) return `Thắng! ${formatTime(time)}${isRecord ? ' · kỷ lục mới' : helped ? ' · có gợi ý, không tính kỷ lục' : ''}`;
     if (status === 'lost') return `Trúng mìn! Đã mở ${progressOf(state)}% bàn`;
     if (hint) return hintText(hint);
     return state.mayGuess ? 'Bàn này có thể phải đoán' : MODE_NOTE[mode];
@@ -131,12 +157,14 @@ export function DominPlay({ settings, onBack }: PlayProps) {
   return (
     <SoloLayout
       title="Dò mìn"
-      subtitle={`Bàn ${cfg.cols}×${cfg.rows} · ${cfg.mines} mìn${state.noGuess ? '' : ' · ngẫu nhiên'}`}
+      subtitle={`${daily ? `Thử thách ${dayLabel(daily)} · ` : ''}Bàn ${cfg.cols}×${cfg.rows} · ${cfg.mines} mìn${state.noGuess ? '' : ' · ngẫu nhiên'}`}
       right={<PauseButton onPress={clock.pause} disabled={!playing || clock.paused} />}
       stats={[
         { label: 'Mìn', value: String(minesLeft(state)) },
         { label: 'Thời gian', value: formatTime(time) },
-        { label: 'Kỷ lục', value: best === null ? '–' : formatTime(best), highlight: isRecord },
+        daily
+          ? { label: 'Chuỗi ngày', value: String(streak), highlight: won }
+          : { label: 'Kỷ lục', value: best === null ? '–' : formatTime(best), highlight: isRecord },
       ]}
       note={{ text: note(), highlight: over || !!hint }}
       boardRatio={cfg.rows / cfg.cols}
@@ -147,24 +175,28 @@ export function DominPlay({ settings, onBack }: PlayProps) {
           hint={hint}
           onTap={(i) => act((s) => tapCell(s, i, mode))}
           onHold={(i) => {
-            if (holdCell(state, i, mode) !== state) Vibration.vibrate(HOLD_BUZZ_MS);
+            if (holdCell(state, i, mode) !== state) buzz(HOLD_BUZZ_MS);
             act((s) => holdCell(s, i, mode));
           }}
         />
       )}
       cover={clock.paused ? <PauseCover sub="Đồng hồ đang dừng. Bàn được che lại." onResume={clock.resume} /> : null}
       controls={
-        <>
-          <View style={styles.mode}>
-            <Segmented label="Chạm để" options={TAP_MODES} value={mode} onChange={setMode} layout="stack" />
-          </View>
-          <Button label="Gợi ý" icon="hint" layout="stack" onPress={askHint} disabled={!playing || clock.paused} style={styles.flex} />
-          <Button label="Ván mới" icon="replay" layout="stack" variant={over ? 'primary' : 'secondary'} onPress={askRestart} style={styles.flex} />
-        </>
+        won && daily ? (
+          <Button label="Về trang chủ" icon="home" variant="primary" onPress={onBack} style={styles.done} />
+        ) : (
+          <>
+            <View style={styles.mode}>
+              <Segmented label="Chạm để" options={TAP_MODES} value={mode} onChange={setMode} layout="stack" />
+            </View>
+            <Button label="Gợi ý" icon="hint" layout="stack" onPress={askHint} disabled={!playing || clock.paused} style={styles.flex} />
+            <Button label={daily ? 'Chơi lại' : 'Ván mới'} icon="replay" layout="stack" variant={over ? 'primary' : 'secondary'} onPress={askRestart} style={styles.flex} />
+          </>
+        )
       }
       onBack={onBack}
     />
   );
 }
 
-const styles = StyleSheet.create({ mode: { flex: 2 }, flex: { flex: 1 } });
+const styles = StyleSheet.create({ mode: { flex: 2 }, flex: { flex: 1 }, done: { flex: 1, minHeight: 60 } });

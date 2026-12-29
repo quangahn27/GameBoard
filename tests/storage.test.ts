@@ -12,6 +12,7 @@ const adapt = (db: DatabaseSync): SqlDb => ({
   execSync: (sql) => db.exec(sql),
   runSync: (sql, params) => db.prepare(sql).run(...params),
   getFirstSync: <T>(sql: string, params: Array<string | number | null>) => (db.prepare(sql).get(...params) as T) ?? null,
+  getAllSync: <T>(sql: string, params: Array<string | number | null>) => db.prepare(sql).all(...params) as T[],
 });
 const open = () => {
   const db = new DatabaseSync(':memory:');
@@ -135,7 +136,66 @@ test('nâng cấp từ phiên bản 1 (bản app chỉ có 2048): ván dở và 
   assert.deepEqual(store.bestScore('g2048', '4x4'), { score: 976, bestTile: 128 });
   store.clearSave('domin', { id: 'm', game: 'domin', board: 'easy:safe', won: true, timeMs: 9000, clean: true });
   assert.equal(store.bestTime('domin', 'easy:safe'), 9000);
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 2);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 3);
   // Mở lần nữa: không nâng cấp lại.
   assert.equal(createStore(adapt(db)).bestScore('g2048', '4x4')?.score, 976);
+});
+
+test('nâng cấp từ phiên bản 2 (bản có dò mìn, Sudoku): dữ liệu còn nguyên, nhớ được cài đặt', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE saves (slot TEXT PRIMARY KEY NOT NULL, version INTEGER NOT NULL, summary TEXT NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL);
+    CREATE TABLE results (id TEXT PRIMARY KEY NOT NULL, game TEXT NOT NULL, board TEXT NOT NULL, won INTEGER NOT NULL, score INTEGER NOT NULL, best_tile INTEGER NOT NULL, updated_at INTEGER NOT NULL, time_ms INTEGER, clean INTEGER NOT NULL DEFAULT 1);
+    CREATE INDEX results_by_game ON results (game, board);
+    INSERT INTO saves VALUES ('sudoku', 1, 'Khó · đã điền 40%', '{"id":"x"}', 5);
+    INSERT INTO results VALUES ('x', 'sudoku', 'hard', 1, 0, 0, 5, 61000, 1);
+    PRAGMA user_version = 2;
+  `);
+  const store = createStore(adapt(db));
+  assert.equal(store.loadSave('sudoku', 1)?.summary, 'Khó · đã điền 40%');
+  assert.equal(store.bestTime('sudoku', 'hard'), 61000);
+  assert.equal(store.getPref('haptics'), null);
+  store.setPref('haptics', 'off');
+  store.setPref('haptics', 'on');
+  assert.equal(createStore(adapt(db)).getPref('haptics'), 'on');
+});
+
+test('thống kê theo từng kiểu bàn: thời gian chỉ tính ván đủ điều kiện kỷ lục, không gồm ván thử thách', () => {
+  const { store } = open();
+  assert.deepEqual(store.stats('domin'), []);
+  const mine = (id: string, board: string, won: boolean, timeMs: number, clean = true) =>
+    store.clearSave('domin', { id, game: 'domin', board, won, timeMs, clean });
+  mine('a', 'easy:safe', true, 30000);
+  mine('b', 'easy:safe', true, 50000);
+  mine('c', 'easy:safe', true, 10000, false);
+  mine('d', 'easy:safe', false, 5000);
+  mine('e', 'hard:safe', false, 7000);
+  mine('f', 'daily:2026-12-29', true, 1000);
+  const by = Object.fromEntries(store.stats('domin').map((r) => [r.board, { ...r }]));
+  assert.deepEqual(Object.keys(by).sort(), ['easy:safe', 'hard:safe']);
+  assert.deepEqual(by['easy:safe'], { board: 'easy:safe', games: 4, wins: 3, bestScore: 0, avgScore: 0, bestMs: 30000, avgMs: 40000 });
+  assert.equal(by['hard:safe'].wins, 0);
+  assert.equal(by['hard:safe'].bestMs, null);
+  assert.equal(by['hard:safe'].avgMs, null);
+
+  store.clearSave('g2048', result('x', 100));
+  store.clearSave('g2048', result('y', 300, { won: true }));
+  const [row] = store.stats('g2048');
+  assert.deepEqual([row.games, row.wins, row.bestScore, row.avgScore], [2, 1, 300, 200]);
+});
+
+test('thử thách: các ngày đã xong, mỗi đề một dòng; không lẫn vào kỷ lục của mức Vừa', () => {
+  const { store } = open();
+  const daily = (id: string, game: string, day: string, won: boolean, timeMs: number) =>
+    store.writeSave(`${game}:daily`, 1, { summary: '', data: 0 }, { id, game, board: `daily:${day}`, won, timeMs });
+  daily('1', 'sudoku', '2026-12-30', true, 9000);
+  daily('2', 'domin', '2026-12-29', true, 8000);
+  daily('2', 'domin', '2026-12-29', true, 8000);
+  daily('3', 'sudoku', '2026-12-28', false, 7000);
+  assert.deepEqual(store.dailyWins().map((w) => ({ ...w })), [
+    { game: 'domin', day: '2026-12-29', timeMs: 8000 },
+    { game: 'sudoku', day: '2026-12-30', timeMs: 9000 },
+  ]);
+  assert.equal(store.bestTime('sudoku', 'medium'), null);
+  assert.equal(store.loadSave('sudoku', 1), null);
 });

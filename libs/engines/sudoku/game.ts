@@ -61,6 +61,12 @@ export function conflictsOf(cells: number[]): Set<number> {
   return new Set(cells.flatMap((v, i) => (v && PEERS[i].some((p) => cells[p] === v) ? [i] : [])));
 }
 
+/** Số ở ô `cell` có đang bị tô đỏ không: trùng số, hoặc khác lời giải ở kiểu "Báo sai ngay". */
+export function showsError(s: State, cell: number): boolean {
+  const v = s.cells[cell];
+  return v > 0 && (PEERS[cell].some((p) => s.cells[p] === v) || (s.instant && v !== s.solution[cell]));
+}
+
 /** Số lượng còn thiếu của từng số 1 đến 9 (phần tử 0 là của số 1). */
 export function missingOf(cells: number[]): number[] {
   return Array.from({ length: 9 }, (_, k) => Math.max(0, 9 - cells.filter((v) => v === k + 1).length));

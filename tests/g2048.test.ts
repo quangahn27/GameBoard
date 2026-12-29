@@ -5,21 +5,25 @@ import assert from 'node:assert/strict';
 import {
   DIRS,
   type Dir,
+  MAX_HINT,
   MAX_UNDO,
   type State,
   canUndo,
   continueGame,
   hasMoves,
+  isFresh,
   levelOf,
   maxTile,
   move,
   newGame,
   parseState,
   spawnValue,
+  spendHint,
   statusOf,
   swipeDir,
   undo,
 } from '../libs/engines/g2048/engine.ts';
+import { bestDir, slideRanks, toRanks } from '../libs/engines/g2048/ai.ts';
 import { nextRng, rngValue } from '../libs/rng.ts';
 import { formatNumber, formatTile } from '../libs/format.ts';
 
@@ -345,4 +349,82 @@ test('số trên ô viết gọn từ 1 triệu, không ô nào dài quá 6 ký 
 test('maxTile và định dạng số', () => {
   assert.equal(maxTile([0, 2, 64, 8]), 64);
   assert.deepEqual([0, 12, 999, 1000, 12345, 3932100].map(formatNumber), ['0', '12', '999', '1.000', '12.345', '3.932.100']);
+});
+
+// ── Gợi ý ──
+
+test('gợi ý: trượt trên bậc ô khớp với engine, kể cả nước lên cấp và các cấp cao', () => {
+  let seen = 0;
+  let levelUps = 0;
+  for (const size of [4, 5] as const) {
+    for (let g = 0; g < 12; g++) {
+      let s = continueGame(newGame(size, g * 31 + size));
+      let rng = g + 1;
+      // Nâng cả bàn lên nhiều cấp để thử giá trị lớn.
+      const big = [0, 9, 13][g % 3];
+      if (big) s = { ...s, cells: s.cells.map((v, i) => (v ? v * 2 ** Math.max(0, big - 9) : i % 2 ? 2 ** big : 0)) };
+      for (let n = 0; n < 150 && statusOf(s) === 'playing'; n++) {
+        for (let d = 0; d < 4; d++) {
+          const ranks = slideRanks(toRanks(s.cells), size, d);
+          const r = move(s, DIRS[d]);
+          assert.equal(ranks === null, r === null);
+          if (!r) continue;
+          const cells = r.state.cells.slice();
+          cells[r.spawn.cell] = 0;
+          assert.deepEqual(ranks, toRanks(cells));
+          seen++;
+          if (levelOf(r.state.cells) > levelOf(s.cells)) levelUps++;
+        }
+        rng = nextRng(rng);
+        const go = DIRS.map((d) => move(s, d)).filter((x) => x !== null);
+        if (go.length) s = go[Math.floor(rngValue(rng) * go.length)].state;
+      }
+    }
+  }
+  assert.ok(seen > 2000 && levelUps > 5, `${seen} nước, ${levelUps} lần lên cấp`);
+});
+
+test('gợi ý: không sửa bàn, luôn là nước đi được, hết nước thì không có', () => {
+  const cells = [2, 4, 2, 4, 4, 2, 4, 2, 2, 4, 2, 4, 4, 2, 4, 4];
+  const copy = cells.slice();
+  assert.ok(['left', 'right'].includes(bestDir(cells, 4, 1000, 2)!));
+  assert.deepEqual(cells, copy);
+  assert.equal(bestDir([2, 4, 2, 4, 4, 2, 4, 2, 2, 4, 2, 4, 4, 2, 4, 2], 4, 1000, 2), null);
+  // Chỉ còn một hướng đi được.
+  assert.equal(bestDir([2, 0, 0, 0, 4, 0, 0, 0, 2, 0, 0, 0, 4, 0, 0, 0], 4, 1000, 2), 'right');
+  // Ván lưu từ bản chưa có cấp: ô 2 còn nằm cạnh ô 4096.
+  assert.ok(bestDir([2, 0, 0, 0, 4096, 0, 0, 0, 2, 0, 0, 0, 4, 0, 0, 0], 4, 1000, 2));
+});
+
+test('gợi ý: hết giờ ngay từ đầu vẫn trả về một hướng đi được', () => {
+  const s = newGame(5, 9);
+  const dir = bestDir(s.cells, 5, -1, 2);
+  assert.ok(dir && move(s, dir));
+});
+
+for (const [size, games] of [[4, 8], [5, 2]] as const) {
+  test(`gợi ý: làm theo từ đầu tới cuối thì hầu hết ván tới 2048 (${size}×${size})`, () => {
+    let reached = 0;
+    for (let g = 0; g < games; g++) {
+      let s = newGame(size, 500 + g * 7919);
+      while (statusOf(s) === 'playing') s = move(s, bestDir(s.cells, size, 1e9, 1)!)!.state;
+      if (s.reached) reached++;
+    }
+    assert.ok(reached >= games * 0.75, `${reached}/${games} ván tới 2048`);
+  });
+}
+
+test('lượt gợi ý: 3 lần, đi lại không trả lại; ván lưu từ bản chưa có gợi ý vẫn mở được', () => {
+  const start = newGame(4, 5);
+  assert.equal(start.hintLeft, MAX_HINT);
+  const hinted = spendHint(start);
+  assert.equal(hinted.hintLeft, MAX_HINT - 1);
+  assert.ok(isFresh(start) && !isFresh(hinted));
+  const after = move(hinted, bestDir(hinted.cells, 4, 1000, 1)!)!.state;
+  assert.equal(after.hintLeft, MAX_HINT - 1);
+  assert.equal(undo(after).hintLeft, MAX_HINT - 1);
+  assert.deepEqual(parseState(JSON.parse(JSON.stringify(after))), after);
+  const { hintLeft: _, ...old } = after;
+  assert.equal(parseState(old)?.hintLeft, MAX_HINT);
+  for (const bad of [-1, 4, 1.5, '3', null]) assert.equal(parseState({ ...after, hintLeft: bad }), null);
 });

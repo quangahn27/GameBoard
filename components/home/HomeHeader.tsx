@@ -1,10 +1,11 @@
-// Đầu màn hình chính: logo, tên app và dòng giới thiệu.
-import { StyleSheet, Text, View } from 'react-native';
+// Đầu màn hình chính: logo, tên app, dòng giới thiệu và nút mở thống kê.
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { FONT, RADIUS, SERIF, SPACE } from '@/constants/theme';
+import { Icon } from '@/components/ui';
+import { FONT, RADIUS, SERIF, SPACE, TOUCH } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
-export function HomeHeader({ count }: { count: number }) {
+export function HomeHeader({ count, onStats }: { count: number; onStats: () => void }) {
   const t = useTheme();
   return (
     <View style={styles.wrap}>
@@ -15,6 +16,14 @@ export function HomeHeader({ count }: { count: number }) {
         <Text style={[styles.brand, { color: t.text }]}>GameBoard</Text>
         <Text style={[styles.tagline, { color: t.textMuted }]}>{count} trò chơi · chơi offline</Text>
       </View>
+      <Pressable
+        onPress={onStats}
+        accessibilityRole="button"
+        accessibilityLabel="Thống kê"
+        style={({ pressed }) => [styles.stats, { backgroundColor: t.surface, borderColor: t.border }, pressed && { opacity: 0.6 }]}
+      >
+        <Icon name="chart" size={22} color={t.text} />
+      </Pressable>
     </View>
   );
 }
@@ -24,6 +33,7 @@ const styles = StyleSheet.create({
   logo: { width: 48, height: 48, borderRadius: RADIUS.md, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   logoText: { fontSize: 26, fontWeight: '700' },
   text: { flex: 1 },
+  stats: { width: TOUCH, height: TOUCH, borderRadius: RADIUS.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   brand: { fontSize: FONT.h1, fontWeight: '800', fontFamily: SERIF, lineHeight: 34 },
   tagline: { fontSize: FONT.small },
 });

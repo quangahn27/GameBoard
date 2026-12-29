@@ -4,9 +4,9 @@
 // một mục ở đây và một mục ở components/games/index.tsx.
 import { CONFIGS } from '@/libs/engines/domin/engine';
 import { CLUES } from '@/libs/engines/sudoku/generate';
-import { formatNumber, formatTile } from '@/libs/format';
+import { formatNumber, formatTile, formatTime } from '@/libs/format';
 import { tcLabel } from '@/libs/match/clock';
-import type { GameId, GameInfo, GameSettings } from '@/types';
+import type { GameId, GameInfo, GameSettings, SoloGameInfo } from '@/types';
 
 const base = (firstSide: string, extra?: Partial<GameSettings>): GameSettings => ({
   opponent: 'ai',
@@ -17,6 +17,14 @@ const base = (firstSide: string, extra?: Partial<GameSettings>): GameSettings =>
 });
 
 const DIFFICULTY_LABEL = { easy: 'Dễ', medium: 'Vừa', hard: 'Khó' } as const;
+
+/** Các cột của màn hình thống kê. */
+const wins: SoloGameInfo['stats'][number]['value'] = (s) => `${formatNumber(s.wins)} · ${Math.round((100 * s.wins) / s.games)}%`;
+const GAMES_COLUMN: SoloGameInfo['stats'][number] = { label: 'Số ván', value: (s) => formatNumber(s.games) };
+const TIME_COLUMNS: SoloGameInfo['stats'] = [
+  { label: 'Nhanh nhất', value: (s) => (s.bestMs === null ? '–' : formatTime(s.bestMs)) },
+  { label: 'Trung bình', value: (s) => (s.avgMs === null ? '–' : formatTime(s.avgMs)) },
+];
 
 const damSize = (s: GameSettings) => (s.mode === '8x8' ? 8 : 10);
 
@@ -197,6 +205,12 @@ export const GAMES: GameInfo[] = [
     saveVersion: 1,
     record: { by: 'score', label: (b) => `${formatNumber(b.score)} điểm · ô lớn nhất ${formatTile(b.bestTile)}` },
     boardKey: (s) => s.mode ?? '4x4',
+    stats: [
+      GAMES_COLUMN,
+      { label: 'Tới 2048', value: wins },
+      { label: 'Cao nhất', value: (s) => formatNumber(s.bestScore) },
+      { label: 'Trung bình', value: (s) => formatNumber(s.avgScore) },
+    ],
     modes: {
       label: 'Bàn',
       options: [
@@ -205,7 +219,7 @@ export const GAMES: GameInfo[] = [
       ],
     },
     rules: () =>
-      'Vuốt lên, xuống, trái hoặc phải để trượt mọi ô về phía đó. Hai ô cùng số chạm nhau thì ghép thành một ô gấp đôi, và cộng số đó vào điểm; mỗi ô chỉ ghép một lần trong một nước. Sau mỗi nước có thêm một ô mới: ở cấp 1 là 2 hoặc 4. Khi ô lớn nhất đạt 1024, 2048, 4096… thì lên một cấp: ô mới lớn gấp đôi, và các ô nhỏ hơn được nâng lên cho bằng. Ghép được ô 2048 là thắng, rồi có thể chơi tiếp để lên cấp cao hơn. Kín bàn mà không còn hai ô cạnh nhau cùng số thì hết ván. Mỗi ván được đi lại 3 lần.',
+      'Vuốt lên, xuống, trái hoặc phải để trượt mọi ô về phía đó. Hai ô cùng số chạm nhau thì ghép thành một ô gấp đôi, và cộng số đó vào điểm; mỗi ô chỉ ghép một lần trong một nước. Sau mỗi nước có thêm một ô mới: ở cấp 1 là 2 hoặc 4. Khi ô lớn nhất đạt 1024, 2048, 4096… thì lên một cấp: ô mới lớn gấp đôi, và các ô nhỏ hơn được nâng lên cho bằng. Ghép được ô 2048 là thắng, rồi có thể chơi tiếp để lên cấp cao hơn. Kín bàn mà không còn hai ô cạnh nhau cùng số thì hết ván. Mỗi ván được đi lại 3 lần và xem gợi ý 3 lần.',
   },
   {
     id: 'domin',
@@ -217,6 +231,7 @@ export const GAMES: GameInfo[] = [
     saveVersion: 1,
     record: { by: 'time' },
     boardKey: (s) => `${s.difficulty}:${s.variant}`,
+    stats: [GAMES_COLUMN, { label: 'Thắng', value: wins }, ...TIME_COLUMNS],
     difficulties: (['easy', 'medium', 'hard'] as const).map((value) => {
       const { cols, rows, mines } = CONFIGS[value];
       return { value, label: DIFFICULTY_LABEL[value], note: `Bàn ${cols}×${rows}, ${mines} mìn.` };
@@ -244,6 +259,8 @@ export const GAMES: GameInfo[] = [
     saveVersion: 1,
     record: { by: 'time' },
     boardKey: (s) => s.difficulty,
+    // Sudoku không có thua, chỉ ghi ván đã giải xong nên không có tỉ lệ thắng.
+    stats: [{ label: 'Đã giải', value: (s) => formatNumber(s.wins) }, ...TIME_COLUMNS],
     difficulties: [
       { value: 'easy', label: DIFFICULTY_LABEL.easy, note: `${CLUES.easy[0]} đến ${CLUES.easy[1]} ô cho sẵn, luôn có ô điền được ngay.` },
       { value: 'medium', label: DIFFICULTY_LABEL.medium, note: `${CLUES.medium[0]} đến ${CLUES.medium[1]} ô cho sẵn, phải tìm lâu hơn.` },
@@ -288,4 +305,15 @@ export function settingsSummary(info: GameInfo, s: GameSettings): string[] {
   parts.push(s.opponent === 'ai' ? `Máy · ${DIFFICULTY_LABEL[s.difficulty]}` : '2 người');
   parts.push(s.clock ? tcLabel(s.clock) : 'Không bấm giờ');
   return parts;
+}
+
+/** Mọi kiểu bàn có kỷ lục riêng của một game một người, theo thứ tự ở màn hình thiết lập, kèm tên để hiện ở thống kê. */
+export function soloBoards(info: SoloGameInfo): Array<{ key: string; label: string }> {
+  const levels = info.difficulties?.map((d) => ({ ...info.defaults, difficulty: d.value })) ?? [info.defaults];
+  let all: GameSettings[] = info.modes ? levels.flatMap((s) => info.modes!.options.map((o) => ({ ...s, mode: o.value }))) : levels;
+  for (const c of info.choices ?? []) all = all.flatMap((s) => c.options.map((o) => ({ ...s, [c.key]: o.value })));
+  // Lựa chọn không ảnh hưởng kỷ lục (Sudoku: kiểu báo sai) thì nhiều thiết lập có chung một khóa: lấy cái đầu.
+  const out = new Map<string, string>();
+  for (const s of all) if (!out.has(info.boardKey(s))) out.set(info.boardKey(s), settingsSummary(info, s).join(' · '));
+  return [...out].map(([key, label]) => ({ key, label }));
 }

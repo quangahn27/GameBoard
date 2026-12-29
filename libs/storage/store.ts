@@ -1,5 +1,6 @@
 // Lưu ván dở và kết quả của game giải đố (docs/giai-do.md mục 4). Chỉ phụ thuộc vào vài hàm SQLite đồng bộ, nên
 // test được bằng SQLite có sẵn của Node; phần mở cơ sở dữ liệu trên điện thoại ở index.ts.
+import { DAILY_BOARD } from '../daily.ts';
 
 type SqlValue = string | number | null;
 
@@ -8,6 +9,7 @@ export interface SqlDb {
   execSync(sql: string): void;
   runSync(sql: string, params: SqlValue[]): unknown;
   getFirstSync<T>(sql: string, params: SqlValue[]): T | null;
+  getAllSync<T>(sql: string, params: SqlValue[]): T[];
 }
 
 /** Ván đang chơi dở. `summary`: mô tả ngắn để hiện ở menu, không cần hiểu `data` của từng game. */
@@ -35,6 +37,25 @@ export interface BestScore {
   bestTile: number;
 }
 
+/** Số liệu của một kiểu bàn (cỡ bàn, độ khó), không gồm ván thử thách hằng ngày. */
+export interface BoardStats {
+  board: string;
+  games: number;
+  wins: number;
+  bestScore: number;
+  avgScore: number;
+  /** Của các ván được tính kỷ lục (thắng, không dùng trợ giúp); null khi chưa có. */
+  bestMs: number | null;
+  avgMs: number | null;
+}
+
+/** Một đề thử thách đã hoàn thành. */
+export interface DailyWin {
+  game: string;
+  day: string;
+  timeMs: number;
+}
+
 /**
  * Các bước nâng cấp cơ sở dữ liệu, bước thứ i đưa từ phiên bản i lên i + 1 (`PRAGMA user_version`). Chỉ thêm bước
  * mới ở cuối, không sửa bước cũ: máy đã cài app chỉ chạy các bước còn thiếu, dữ liệu đã lưu giữ nguyên.
@@ -59,6 +80,7 @@ const MIGRATIONS = [
   CREATE INDEX results_by_game ON results (game, board);`,
   `ALTER TABLE results ADD COLUMN time_ms INTEGER;
   ALTER TABLE results ADD COLUMN clean INTEGER NOT NULL DEFAULT 1;`,
+  `CREATE TABLE prefs (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);`,
 ];
 
 export interface Store {
@@ -72,6 +94,13 @@ export interface Store {
   bestScore(game: string, board: string, exceptId?: string): BestScore | null;
   /** Thời gian thắng nhanh nhất (ms) của các ván không dùng trợ giúp, bỏ qua ván `exceptId`. */
   bestTime(game: string, board: string, exceptId?: string): number | null;
+  /** Số liệu từng kiểu bàn đã chơi của một game. */
+  stats(game: string): BoardStats[];
+  /** Các đề thử thách đã hoàn thành, cũ trước. */
+  dailyWins(): DailyWin[];
+  /** Cài đặt cần nhớ; null khi chưa đặt. */
+  getPref(key: string): string | null;
+  setPref(key: string, value: string): void;
 }
 
 export function createStore(db: SqlDb, now: () => number = Date.now): Store {
@@ -153,6 +182,28 @@ export function createStore(db: SqlDb, now: () => number = Date.now): Store {
         [game, board, exceptId],
       );
       return row?.ms ?? null;
+    },
+    stats(game) {
+      return db.getAllSync<BoardStats>(
+        `SELECT board, COUNT(*) AS games, SUM(won) AS wins, MAX(score) AS bestScore, AVG(score) AS avgScore,
+          MIN(CASE WHEN won = 1 AND clean = 1 THEN time_ms END) AS bestMs,
+          AVG(CASE WHEN won = 1 AND clean = 1 THEN time_ms END) AS avgMs
+         FROM results WHERE game = ? AND substr(board, 1, ?) <> ? GROUP BY board`,
+        [game, DAILY_BOARD.length, DAILY_BOARD],
+      );
+    },
+    dailyWins() {
+      return db.getAllSync<DailyWin>(
+        `SELECT game, substr(board, ?) AS day, MIN(time_ms) AS timeMs FROM results
+         WHERE won = 1 AND substr(board, 1, ?) = ? GROUP BY game, board ORDER BY board, game`,
+        [DAILY_BOARD.length + 1, DAILY_BOARD.length, DAILY_BOARD],
+      );
+    },
+    getPref(key) {
+      return db.getFirstSync<{ value: string }>('SELECT value FROM prefs WHERE key = ?', [key])?.value ?? null;
+    },
+    setPref(key, value) {
+      db.runSync('INSERT OR REPLACE INTO prefs (key, value) VALUES (?, ?)', [key, value]);
     },
   };
 }

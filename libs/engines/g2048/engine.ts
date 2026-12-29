@@ -7,6 +7,7 @@ export const DIRS: readonly Dir[] = ['up', 'right', 'down', 'left'];
 
 export const GOAL = 2048;
 export const MAX_UNDO = 3;
+export const MAX_HINT = 3;
 /** Ô lớn nhất đạt mốc này thì lên cấp 2; sau đó cứ gấp đôi là lên một cấp. */
 export const FIRST_LEVEL_UP = 1024;
 
@@ -26,6 +27,8 @@ interface Snapshot {
 export interface State extends Snapshot {
   size: Size;
   undoLeft: number;
+  /** Số lần gợi ý còn lại. Đi lại không trả lại lượt gợi ý. */
+  hintLeft: number;
   /** Các thế trước, cũ nhất ở đầu; chỉ giữ đủ số lần đi lại còn lại. */
   history: Snapshot[];
 }
@@ -84,7 +87,7 @@ export function newGame(size: Size, seed: number): State {
   const cells = new Array<number>(size * size).fill(0);
   let rng = seed | 0;
   for (let i = 0; i < 2; i++) rng = addTile(cells, rng).rng;
-  return { size, cells, score: 0, rng, reached: false, continued: false, undoLeft: MAX_UNDO, history: [] };
+  return { size, cells, score: 0, rng, reached: false, continued: false, undoLeft: MAX_UNDO, hintLeft: MAX_HINT, history: [] };
 }
 
 /** Ô thứ `p` (đếm từ mép phía vuốt) của hàng / cột thứ `line`. */
@@ -181,6 +184,7 @@ export function move(s: State, dir: Dir): MoveResult | null {
       reached: s.reached || r.slides.some((x) => x.merged && x.value * 2 === GOAL),
       continued: s.continued,
       undoLeft: s.undoLeft,
+      hintLeft: s.hintLeft,
       // Hết lượt đi lại thì không giữ thế cũ nữa (slice(-0) sẽ giữ tất cả).
       history: s.undoLeft > 0 ? [...s.history, snapshot(s)].slice(-s.undoLeft) : [],
     },
@@ -196,9 +200,14 @@ export function continueGame(s: State): State {
   return { ...s, continued: true };
 }
 
-/** Ván chưa có nước nào (đi rồi đi lại hết thì vẫn tính là đã chơi). */
+/** Trừ một lượt gợi ý (gọi khi gợi ý hiện ra). */
+export function spendHint(s: State): State {
+  return { ...s, hintLeft: s.hintLeft - 1 };
+}
+
+/** Ván chưa có nước nào (đi rồi đi lại hết, hoặc đã xem gợi ý, thì vẫn tính là đã chơi). */
 export function isFresh(s: State): boolean {
-  return s.undoLeft === MAX_UNDO && s.history.length === 0;
+  return s.undoLeft === MAX_UNDO && s.hintLeft === MAX_HINT && s.history.length === 0;
 }
 
 export function canUndo(s: State): boolean {
@@ -245,5 +254,8 @@ export function parseState(v: unknown): State | null {
   const size = s.size;
   if (!isSnapshot(v, size) || !isInt(s.undoLeft) || s.undoLeft < 0 || s.undoLeft > MAX_UNDO) return null;
   if (!Array.isArray(s.history) || s.history.length > s.undoLeft || !s.history.every((h) => isSnapshot(h, size))) return null;
-  return s as State;
+  // Ván lưu từ bản chưa có gợi ý thì không có `hintLeft`.
+  const hintLeft = s.hintLeft === undefined ? MAX_HINT : s.hintLeft;
+  if (!isInt(hintLeft) || hintLeft < 0 || hintLeft > MAX_HINT) return null;
+  return { ...(s as State), hintLeft };
 }

@@ -3,9 +3,10 @@
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Rect, Text as SvgText } from 'react-native-svg';
 
+import { HintArrow } from '@/components/match/HintArrow';
 import { useFlipAnim } from '@/hooks/useFlipAnim';
 import { useTheme } from '@/hooks/useTheme';
-import type { MoveResult } from '@/libs/engines/g2048/engine';
+import type { Dir, MoveResult } from '@/libs/engines/g2048/engine';
 import { formatTile } from '@/libs/format';
 
 const SLIDE_MS = 100;
@@ -14,6 +15,9 @@ export const MOVE_MS = 2 * SLIDE_MS;
 
 /** Cỡ chữ theo cạnh ô, nhỏ dần khi số có nhiều chữ số (dài nhất là 524288, sau đó viết gọn). */
 const FONT_RATIO = [0.5, 0.5, 0.48, 0.4, 0.32, 0.27, 0.23];
+
+/** Hướng của mũi tên gợi ý: [ngang, dọc]. */
+const AIM: Record<Dir, [number, number]> = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 
 function useTileColor() {
   const t = useTheme();
@@ -42,6 +46,7 @@ export function G2048Board({
   cells,
   last,
   moveNo,
+  hint,
 }: {
   size: number;
   width: number;
@@ -50,6 +55,8 @@ export function G2048Board({
   last: MoveResult | null;
   /** Đổi mỗi khi bàn đổi. Nước mới tới khi hoạt ảnh cũ chưa xong thì bỏ hoạt ảnh cũ, chạy hoạt ảnh mới. */
   moveNo: number;
+  /** Hướng gợi ý, vẽ bằng mũi tên giữa bàn. */
+  hint: Dir | null;
 }) {
   const t = useTheme();
   const gap = Math.round(width * 0.025);
@@ -115,6 +122,18 @@ export function G2048Board({
         >
           <TileFace value={last.spawn.value} size={tile} />
         </Animated.View>
+      ) : null}
+      {hint ? (
+        <Svg width={width} height={width} style={styles.cell}>
+          <HintArrow
+            x1={(width / 2) * (1 - 0.6 * AIM[hint][0])}
+            y1={(width / 2) * (1 - 0.6 * AIM[hint][1])}
+            x2={(width / 2) * (1 + 0.7 * AIM[hint][0])}
+            y2={(width / 2) * (1 + 0.7 * AIM[hint][1])}
+            cell={width / 4}
+            color={t.hintArrow}
+          />
+        </Svg>
       ) : null}
     </View>
   );

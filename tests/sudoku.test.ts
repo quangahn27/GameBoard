@@ -17,6 +17,7 @@ import {
   parseState,
   pressDigit,
   progressOf,
+  showsError,
   revealWrong,
   undo,
   wrongCells,
@@ -404,4 +405,21 @@ test('lưu rồi mở lại giống hệt, Đi lại tiếp được; dữ liệ
     { ...ok, history: [{ cell: 1, value: 0, notes: [[1]] }] },
   ];
   for (const b of bad) assert.equal(parseState(b), null, JSON.stringify(b)?.slice(0, 60));
+});
+
+test('số bị tô đỏ (để rung): kiểu Chỉ báo số trùng không để lộ số khác lời giải', () => {
+  const { given, solution } = PUZZLES.easy[0];
+  let quiet = 0;
+  for (let i = 0; i < 81; i++) {
+    if (given[i]) continue;
+    for (let d = 1; d <= 9; d++) {
+      const conflict = pressDigit(newGame('easy', false, { given, solution }), i, d, false);
+      const instant = pressDigit(newGame('easy', true, { given, solution }), i, d, false);
+      assert.equal(showsError(conflict, i), conflictsOf(conflict.cells).has(i));
+      assert.equal(showsError(instant, i), d !== solution[i]);
+      if (d !== solution[i] && !showsError(conflict, i)) quiet++;
+    }
+    assert.equal(showsError(newGame('easy', true, { given, solution }), i), false);
+  }
+  assert.ok(quiet > 0);
 });

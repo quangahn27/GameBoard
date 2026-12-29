@@ -254,6 +254,15 @@ export function openCell(s: State, i: number): State {
   return reveal(s, [i]);
 }
 
+/**
+ * Ván "Không cần đoán" đã mở sẵn vùng ở giữa bàn: vị trí mìn phụ thuộc lần chạm đầu, nên đề của thử thách hằng ngày
+ * phải chạm sẵn thì mọi máy mới cùng một bàn.
+ */
+export function newOpenedGame(difficulty: Difficulty, seed: number): State {
+  const { cols, rows } = CONFIGS[difficulty];
+  return openCell(newGame(difficulty, true, seed), Math.floor(rows / 2) * cols + Math.floor(cols / 2));
+}
+
 /** Cắm hoặc bỏ cờ ở ô chưa mở. */
 export function toggleFlag(s: State, i: number): State {
   if ((s.status !== 'ready' && s.status !== 'playing') || s.cells[i] === OPEN) return s;

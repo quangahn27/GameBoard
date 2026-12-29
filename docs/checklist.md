@@ -2,6 +2,36 @@
 
 Mỗi đợt nâng cấp một mục. Chỉ đánh dấu `[x]` khi đã làm xong **và** đã kiểm tra.
 
+## Game giải đố, đợt 2: thử thách, thống kê, rung, gợi ý 2048 (xong 29/12/2026)
+
+Theo [giai-do.md](giai-do.md) mục 2 đến 4 và [luat-2048.md](luat-2048.md) mục 5.
+
+### 1. Thử thách hằng ngày
+
+- [x] Đề theo ngày, mọi máy như nhau; đổi cách tạo đề thì test báo để tăng số phiên bản.
+- [x] Chuỗi ngày: hiện tại, dài nhất; qua tháng, qua năm, năm nhuận.
+- [x] Sudoku và dò mìn chơi được ván thử thách: lưu riêng, thua thì chơi lại đúng bàn đó, thắng rồi mở lại xem được.
+- [x] Thẻ "Thử thách hôm nay" ở trang chủ; sang ngày mới thì tự đổi.
+
+### 2. Thống kê
+
+- [x] Màn hình thống kê: chuỗi ngày, số liệu theo từng mức của ba game.
+
+### 3. Rung
+
+- [x] Rung nhẹ ở 2048 và Sudoku; bật / tắt được, tắt app vẫn nhớ.
+
+### 4. Gợi ý cho 2048
+
+- [x] Bộ tìm nước chạy ở luồng riêng; đo tỉ lệ tới 2048 và thời gian.
+- [x] Nút Gợi ý 3 lần mỗi ván, mũi tên trên bàn; ván dở lưu từ bản cũ vẫn mở được.
+
+### 5. Kiểm tra và tài liệu
+
+- [x] Test mới; typecheck; toàn bộ test.
+- [x] Chạy thử trên máy ảo, gồm cả sang ngày mới và nâng cấp từ dữ liệu bản trước.
+- [x] Cập nhật `giai-do.md`, `luat-2048.md`, `giao-dien.md`.
+
 ## Game giải đố, đợt 1c: Sudoku (xong 29/12/2026)
 
 Theo [luat-sudoku.md](luat-sudoku.md).

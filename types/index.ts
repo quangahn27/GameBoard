@@ -1,5 +1,5 @@
 import type { Difficulty, MatchSettings } from '@/libs/match/session';
-import type { BestScore } from '@/libs/storage/store';
+import type { BestScore, BoardStats } from '@/libs/storage/store';
 
 export type GameId = 'caro' | 'chess' | 'xiangqi' | 'codam' | 'colat' | 'oanquan' | 'coganh' | 'coup' | 'g2048' | 'domin' | 'sudoku';
 
@@ -63,6 +63,8 @@ export interface SoloGameInfo extends GameInfoBase {
   difficulties?: Array<Option<Difficulty> & { note: string }>;
   /** Kỷ lục là điểm cao nhất (kèm cách viết thành chữ) hay thời gian thắng nhanh nhất. */
   record: { by: 'score'; label: (b: BestScore) => string } | { by: 'time' };
+  /** Các cột của game này ở màn hình thống kê. */
+  stats: Array<{ label: string; value: (s: BoardStats) => string }>;
   /** Kỷ lục tính riêng cho từng giá trị này (cỡ bàn, độ khó…). Đã dùng để lưu nên không đổi cách viết. */
   boardKey: (s: GameSettings) => string;
 }
@@ -73,6 +75,8 @@ export type GameInfo = MatchGameInfo | SoloGameInfo;
 /** Props của màn hình chơi mỗi game. */
 export interface PlayProps<S extends GameSettings = GameSettings> {
   settings: S;
+  /** Chơi đề thử thách của ngày này ("2026-12-29", docs/giai-do.md mục 3) thay cho ván theo `settings`. */
+  daily?: string;
   /** Rời ván, về màn hình thiết lập. */
   onBack: () => void;
 }

@@ -7,6 +7,8 @@ import { BoardCover } from '@/components/solo/BoardCover';
 import { SoloLayout } from '@/components/solo/SoloLayout';
 import { Button } from '@/components/ui';
 import { gameInfo } from '@/constants/games';
+import { runInBackground } from '@/libs/aiWorker';
+import { bestDir } from '@/libs/engines/g2048/ai';
 import {
   type Dir,
   type MoveResult,
@@ -21,6 +23,7 @@ import {
   newGame,
   parseState,
   spawnValue,
+  spendHint,
   statusOf,
   swipeDir,
   undo,
@@ -28,6 +31,7 @@ import {
 import { formatNumber, formatTile } from '@/libs/format';
 import { randomSeed } from '@/libs/rng';
 import { type GameResult, bestScore, clearSave, loadSave, newGameId, writeSave } from '@/libs/storage';
+import { buzz } from '@/store';
 import type { PlayProps, SoloGameInfo } from '@/types';
 
 const GAME = 'g2048';
@@ -36,6 +40,13 @@ const SAVE_VERSION = (gameInfo(GAME) as SoloGameInfo).saveVersion;
 const SWIPE_MIN = 24;
 /** Thời gian tô sáng dòng "Lên cấp" (ms). */
 const LEVEL_UP_MS = 3000;
+/** Rung khi có ô ghép, khi lên cấp (ms). */
+const MERGE_BUZZ_MS = 12;
+const LEVEL_BUZZ_MS = 40;
+/** Gợi ý: nghĩ trước tối đa chừng này lượt vuốt và chừng này thời gian (docs/luat-2048.md mục 7). */
+const HINT_DEPTH = 2;
+const HINT_MS = 600;
+const HINT_TEXT: Record<Dir, string> = { up: 'lên', down: 'xuống', left: 'sang trái', right: 'sang phải' };
 
 interface View2048 {
   /** Mã của ván, để mỗi ván chỉ có một dòng kết quả. */
@@ -76,6 +87,11 @@ export function G2048Play({ settings, onBack }: PlayProps) {
   /** Kỷ lục của các ván khác; ván này vượt qua thì chính nó là kỷ lục. */
   const bestOther = useMemo(() => bestScore(GAME, board, id)?.score ?? 0, [board, id]);
 
+  // Rung nhẹ khi có ô ghép. Đặt trước phần lên cấp, để nước vừa ghép vừa lên cấp thì rung kiểu lên cấp.
+  useEffect(() => {
+    if (last?.gained) buzz(MERGE_BUZZ_MS);
+  }, [last]);
+
   // Lên cấp thì tô sáng dòng ghi chú vài giây. Đi lại, ván mới (cấp giảm hoặc giữ nguyên) thì tắt ngay.
   const level = levelOf(state.cells);
   const prevLevel = useRef(level);
@@ -85,11 +101,41 @@ export function G2048Play({ settings, onBack }: PlayProps) {
     prevLevel.current = level;
     setLeveledUp(up);
     if (!up) return;
+    buzz(LEVEL_BUZZ_MS);
     const timer = setTimeout(() => setLeveledUp(false), LEVEL_UP_MS);
     return () => clearTimeout(timer);
   }, [level]);
   const small = spawnValue(level);
   const spawns = `Ô mới: ${formatTile(small)} hoặc ${formatTile(small * 2)}`;
+
+  // Gợi ý chỉ đúng với thế bàn lúc hỏi: `for` khác thế hiện tại thì bỏ. Bàn đổi trong lúc nghĩ thì không hiện, không trừ lượt.
+  const [hinted, setHinted] = useState<{ for: State; dir: Dir } | null>(null);
+  const [thinking, setThinking] = useState(false);
+  const hint = hinted?.for === state ? hinted.dir : null;
+  const current = useRef(state);
+  useEffect(() => {
+    current.current = state;
+  });
+  const busy = useRef(false);
+  const askHint = async () => {
+    // Bấm hai lần thật nhanh, trước khi nút kịp khóa: chỉ tính lần đầu.
+    if (busy.current) return;
+    busy.current = true;
+    setThinking(true);
+    let dir: Dir | null;
+    try {
+      dir = await runInBackground(bestDir, state.cells, size, HINT_MS, HINT_DEPTH);
+    } catch (e) {
+      console.warn('[2048] Lỗi gợi ý ở luồng riêng:', e);
+      dir = bestDir(state.cells, size, HINT_MS, 1);
+    }
+    busy.current = false;
+    setThinking(false);
+    if (!dir || current.current !== state) return;
+    const next = spendHint(state);
+    setView((v) => (v.state === state ? { ...v, state: next } : v));
+    setHinted({ for: next, dir });
+  };
 
   const swipe = (dir: Dir) =>
     setView((v) => {
@@ -141,8 +187,8 @@ export function G2048Play({ settings, onBack }: PlayProps) {
         { label: 'Điểm', value: formatNumber(score) },
         { label: 'Kỷ lục', value: formatNumber(Math.max(bestOther, score)), highlight: score > bestOther && bestOther > 0 },
       ]}
-      note={{ text: leveledUp ? `Lên cấp ${level}! ${spawns}` : spawns, highlight: leveledUp }}
-      renderBoard={(width) => <G2048Board size={size} width={width} cells={state.cells} last={last} moveNo={moveNo} />}
+      note={{ text: hint ? `Gợi ý: vuốt ${HINT_TEXT[hint]}` : leveledUp ? `Lên cấp ${level}! ${spawns}` : spawns, highlight: leveledUp || !!hint }}
+      renderBoard={(width) => <G2048Board size={size} width={width} cells={state.cells} last={last} moveNo={moveNo} hint={hint} />}
       cover={
         status === 'won' ? (
           <BoardCover title="Bạn đã ghép được 2048!" sub={`${formatNumber(score)} điểm`} delayMs={MOVE_MS + 200}>
@@ -160,6 +206,14 @@ export function G2048Play({ settings, onBack }: PlayProps) {
       controls={
         <>
           <Button label={`Đi lại (còn ${state.undoLeft})`} icon="undo" layout="stack" onPress={doUndo} disabled={!undoable} style={styles.flex} />
+          <Button
+            label={thinking ? 'Đang nghĩ…' : `Gợi ý (còn ${state.hintLeft})`}
+            icon="hint"
+            layout="stack"
+            onPress={askHint}
+            disabled={thinking || !!hint || !state.hintLeft || status !== 'playing'}
+            style={styles.flex}
+          />
           <Button label="Ván mới" icon="replay" layout="stack" onPress={askRestart} style={styles.flex} />
         </>
       }

@@ -1,6 +1,6 @@
 // Màn hình thiết lập ván, dùng chung cho mọi game: ảnh bìa game, bảng thiết lập, luật chơi thu gọn và hàng nút ghim
 // ở đáy. Bảng thiết lập gồm kiểu bàn và lựa chọn riêng của game; game hai bên thêm đối thủ, độ khó, quân cầm ở ván
-// đầu, bấm giờ; game một người thêm độ khó (nếu có) và kỷ lục. Nội dung lấy từ danh mục game (constants/games.ts).
+// đầu, bấm giờ; game một người thêm độ khó (nếu có), kỷ lục và bật / tắt rung. Nội dung lấy từ danh mục game (constants/games.ts).
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,6 +8,7 @@ import { GameArt } from '@/components/games/GameArt';
 import { Button, Header, Icon, Screen, Segmented } from '@/components/ui';
 import { FONT, RADIUS, SPACE, cardShadow } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { usePrefsStore } from '@/store';
 import type { SavedGame } from '@/libs/storage/store';
 import type { Difficulty, Opponent } from '@/libs/match/session';
 import type { GameInfo, GameSettings } from '@/types';
@@ -19,6 +20,11 @@ import { RulesPanel } from './RulesPanel';
 const OPPONENTS = [
   { value: 'ai' as Opponent, label: 'Chơi với máy', icon: 'cpu' as const },
   { value: 'human' as Opponent, label: '2 người', icon: 'users' as const },
+];
+
+const HAPTICS = [
+  { value: 'on' as const, label: 'Bật' },
+  { value: 'off' as const, label: 'Tắt' },
 ];
 
 const DIFFICULTIES: Array<{ value: Difficulty; label: string }> = [
@@ -51,6 +57,7 @@ export function SetupScreen({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const { haptics, setHaptics } = usePrefsStore();
   const set = <K extends keyof GameSettings>(k: K, v: GameSettings[K]) => onChange({ ...settings, [k]: v });
   const levels = game.kind === 'solo' ? game.difficulties : undefined;
   const divider = <View style={[styles.divider, { backgroundColor: t.border }]} />;
@@ -92,12 +99,18 @@ export function SetupScreen({
           {levels || game.modes || game.choices ? divider : null}
 
           {game.kind === 'solo' ? (
-            <Field label="Kỷ lục">
-              <View style={styles.best}>
-                <Icon name="trophy" size={20} color={best ? t.primary : t.textMuted} />
-                <Text style={[styles.bestText, { color: best ? t.text : t.textMuted }]}>{best ?? 'Chưa có'}</Text>
-              </View>
-            </Field>
+            <>
+              <Field label="Kỷ lục">
+                <View style={styles.best}>
+                  <Icon name="trophy" size={20} color={best ? t.primary : t.textMuted} />
+                  <Text style={[styles.bestText, { color: best ? t.text : t.textMuted }]}>{best ?? 'Chưa có'}</Text>
+                </View>
+              </Field>
+              {divider}
+              <Field label="Rung" note="Dùng chung cho các game giải đố.">
+                <Segmented label="Rung" options={HAPTICS} value={haptics ? 'on' : 'off'} onChange={(v) => setHaptics(v === 'on')} />
+              </Field>
+            </>
           ) : (
             <>
               <Field label="Đối thủ">

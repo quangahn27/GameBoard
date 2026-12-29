@@ -15,9 +15,10 @@ Kiểu "phòng chơi" tối, tham khảo các app cờ phổ biến (Chess.com, 
 
 | Đường dẫn | File | Nội dung |
 | --- | --- | --- |
-| `/` | `app/index.tsx` → `components/home/HomeScreen` | Logo và tên app; thẻ "Chơi nhanh" (game vừa chơi, mặc định cờ vua, với thiết lập đang chọn: "Chơi ngay" vào thẳng ván, "Thiết lập" mở màn thiết lập); ba nhóm game Cờ quốc tế, Trò chơi dân gian, Giải đố, mỗi nhóm là lưới thẻ 2 cột có ảnh bìa. Game vừa chơi là game giải đố còn ván dở thì nút chính là "Chơi tiếp". |
-| `/[game]` | `app/[game]/index.tsx` → `components/setup/SetupScreen` | Ảnh bìa game, rồi một bảng thiết lập: kiểu bàn (`modes`, nếu có), lựa chọn riêng của game (`choices`, ví dụ cờ lật: cách đặt quân, hiện / ẩn chấm), đối thủ, độ khó và quân cầm ván đầu (khi chơi với máy), bấm giờ (một hàng nút: Tắt, các mức có sẵn, Tùy chỉnh). Luật chơi thu gọn, bấm để mở. Nút "Bắt đầu" ghim ở đáy. Game một người không có đối thủ, quân cầm, bấm giờ mà có kỷ lục; còn ván dở thì hai nút "Chơi tiếp" / "Ván mới". |
-| `/[game]/play` | `app/[game]/play.tsx` → `components/games/<id>/*Play` | Màn hình chơi. Game hai bên dựng bằng `PlayLayout`: không vuốt để thoát, thoát ván phải qua nút quay lại, và app hỏi lại nếu ván đang chơi dở. Game một người dựng bằng `SoloLayout`: thoát không hỏi, vì ván đã được lưu. |
+| `/` | `app/index.tsx` → `components/home/HomeScreen` | Logo và tên app; nút mở thống kê; thẻ "Chơi nhanh" (game vừa chơi, mặc định cờ vua, với thiết lập đang chọn: "Chơi ngay" vào thẳng ván, "Thiết lập" mở màn thiết lập); thẻ "Thử thách hôm nay" (hai đề của ngày, chuỗi ngày); ba nhóm game Cờ quốc tế, Trò chơi dân gian, Giải đố, mỗi nhóm là lưới thẻ 2 cột có ảnh bìa. Game vừa chơi là game giải đố còn ván dở thì nút chính là "Chơi tiếp". |
+| `/[game]` | `app/[game]/index.tsx` → `components/setup/SetupScreen` | Ảnh bìa game, rồi một bảng thiết lập: kiểu bàn (`modes`, nếu có), lựa chọn riêng của game (`choices`, ví dụ cờ lật: cách đặt quân, hiện / ẩn chấm), đối thủ, độ khó và quân cầm ván đầu (khi chơi với máy), bấm giờ (một hàng nút: Tắt, các mức có sẵn, Tùy chỉnh). Luật chơi thu gọn, bấm để mở. Nút "Bắt đầu" ghim ở đáy. Game một người không có đối thủ, quân cầm, bấm giờ mà có kỷ lục và bật / tắt rung; còn ván dở thì hai nút "Chơi tiếp" / "Ván mới". |
+| `/[game]/play` | `app/[game]/play.tsx` → `components/games/<id>/*Play` | Màn hình chơi. Game hai bên dựng bằng `PlayLayout`: không vuốt để thoát, thoát ván phải qua nút quay lại, và app hỏi lại nếu ván đang chơi dở. Game một người dựng bằng `SoloLayout`: thoát không hỏi, vì ván đã được lưu. Thêm `?daily=1` thì chơi đề thử thách hôm nay (Sudoku, dò mìn). |
+| `/stats` | `app/stats.tsx` → `components/stats/StatsScreen` | Thống kê: chuỗi ngày thử thách, bảng số liệu từng mức của mỗi game giải đố (docs/giai-do.md mục 2.2). |
 
 Màn hình chơi của game hai bên (`components/match/PlayLayout.tsx`), từ trên xuống:
 
@@ -43,6 +44,7 @@ components/
   match/                  Phần chung màn hình chơi: PlayLayout, PlayerBar, ClockFace, StatusPill,
                           BoardFrame, CountIcon, HintArrow
   solo/                   Phần chung màn hình chơi game một người: SoloLayout, BoardCover
+  stats/                  Màn hình thống kê
   games/<id>/             Bàn cờ (*Board), màn hình chơi (*Play), hình quân (pieceSvgs)
   games/index.tsx         id → biểu tượng, màu ảnh bìa và màn hình chơi
   games/GameArt.tsx       Ảnh bìa game
@@ -50,14 +52,16 @@ constants/
   theme.ts                Bảng màu (THEME), SPACE, RADIUS, FONT
   games.ts                Danh mục game (dữ liệu thuần): tên, nhóm, mặc định, lựa chọn, luật tóm tắt
 hooks/                    useMatch (logic chung của ván hai bên), useSoloInfo (ván dở, kỷ lục),
-                          useSoloClock (đồng hồ đếm lên), useTheme, useBackHandler, useFlipAnim
+                          useDaily (thử thách hôm nay), useSoloClock (đồng hồ đếm lên), useTheme, useBackHandler, useFlipAnim
 libs/
   engines/<id>/           Luật và AI từng game (thuần TypeScript, chạy được trong worklet và Node)
   match/                  clock.ts, session.ts: logic thuần của đồng hồ và phiên chơi
   storage/                Lưu ván dở và kết quả của game giải đố (expo-sqlite)
   rng.ts, format.ts       Bộ sinh ngẫu nhiên có hạt; định dạng số, thời gian
+  daily.ts                Đề theo ngày và chuỗi ngày
   aiWorker.ts             Chạy AI ở luồng riêng
 store/settingsStore.ts    Thiết lập đang chọn của từng game và game vừa chơi, chỉ giữ trong bộ nhớ
+store/prefsStore.ts       Bật / tắt rung của game giải đố, nhớ cả khi tắt app
 types/index.ts            GameId, GameInfo, GameSettings, PlayProps
 ```
 
