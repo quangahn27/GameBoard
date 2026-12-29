@@ -17,7 +17,8 @@ export function pieceCode(pc: number): string {
 }
 
 export const XiangqiPiece = memo(function XiangqiPiece({ code, size }: { code: string; size: number }) {
-  return <SvgXml xml={XIANGQI_SVGS[code] ?? UP_SVGS[code]} width={size} height={size} />;
+  // `key`: đổi quân thì vẽ lại từ đầu. Dùng lại hình cũ thì nét không khai màu riêng bị dính màu của quân vừa bị ăn.
+  return <SvgXml key={code} xml={XIANGQI_SVGS[code] ?? UP_SVGS[code]} width={size} height={size} />;
 });
 
 /** Cờ úp: thời gian hoạt ảnh lật quân (docs/luat-co-up.md mục 7). */

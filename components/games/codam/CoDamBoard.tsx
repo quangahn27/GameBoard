@@ -12,7 +12,8 @@ import { useTheme } from '@/hooks/useTheme';
 /** Quân cờ đam theo giá trị ô (xem engine): trắng / đen, quân thường / Vua. */
 export const DamPiece = memo(function DamPiece({ piece, size }: { piece: number; size: number }) {
   const code = (colorOfPiece(piece) === WHITE ? 'w' : 'b') + (isKing(piece) ? 'K' : 'M');
-  return <SvgXml xml={DAM_SVGS[code]} width={size} height={size} />;
+  // `key`: đổi quân thì vẽ lại từ đầu. Dùng lại hình cũ thì nét không khai màu riêng bị dính màu của quân vừa bị ăn.
+  return <SvgXml key={code} xml={DAM_SVGS[code]} width={size} height={size} />;
 });
 
 interface Props {

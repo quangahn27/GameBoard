@@ -10,7 +10,8 @@ import { useFlipAnim } from '@/hooks/useFlipAnim';
 import { useTheme } from '@/hooks/useTheme';
 
 export const LatPiece = memo(function LatPiece({ color, size }: { color: number; size: number }) {
-  return <SvgXml xml={LAT_SVGS[color === BLACK ? 'black' : 'white']} width={size} height={size} />;
+  // `key`: đổi quân thì vẽ lại từ đầu. Dùng lại hình cũ thì nét không khai màu riêng bị dính màu của quân vừa bị ăn.
+  return <SvgXml key={color} xml={LAT_SVGS[color === BLACK ? 'black' : 'white']} width={size} height={size} />;
 });
 
 /** Hoạt ảnh lật (mục 4): mỗi quân lật trong FLIP_MS, quân xa hơn 1 ô thì bắt đầu chậm hơn STAGGER_MS. */

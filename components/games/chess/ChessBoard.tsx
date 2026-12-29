@@ -34,7 +34,8 @@ interface Props {
 const FILES = 'abcdefgh';
 
 export const PieceIcon = memo(function PieceIcon({ code, size }: { code: string; size: number }) {
-  return <SvgXml xml={PIECE_SVGS[code]} width={size} height={size} />;
+  // `key`: đổi quân thì vẽ lại từ đầu. Dùng lại hình cũ thì nét không khai màu riêng bị dính màu của quân vừa bị ăn.
+  return <SvgXml key={code} xml={PIECE_SVGS[code]} width={size} height={size} />;
 });
 
 export const ChessBoard = memo(function ChessBoard(props: Props) {
