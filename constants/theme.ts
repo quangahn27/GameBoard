@@ -64,6 +64,24 @@ export interface Theme {
   mineLine: string;
   mineHit: string;
   mineNumbers: readonly string[];
+  /** Sudoku: bàn màu giấy. Nền ô thường, ô cùng hàng cột khối, ô cùng số, ô đang chọn, ô trùng số, ô sai. */
+  paper: string;
+  paperPeer: string;
+  paperSame: string;
+  paperSelected: string;
+  paperConflict: string;
+  paperWrong: string;
+  /** Sudoku: đường kẻ mảnh, đường kẻ khối, số cho sẵn, số tự điền, ghi chú, chữ trên ô sai. */
+  paperLine: string;
+  paperBlockLine: string;
+  paperGiven: string;
+  paperOwn: string;
+  paperNote: string;
+  onPaperWrong: string;
+  /** Sudoku, phần chỉ dẫn của gợi ý: ô điền được, viền ô làm căn cứ, số bị loại. */
+  paperHint: string;
+  paperBase: string;
+  paperRemoved: string;
 }
 
 /** Font có chân, chỉ dùng cho tên app (Noto Serif trên Android, đủ dấu tiếng Việt). */
@@ -143,6 +161,21 @@ export const THEME: Theme = {
   mineLine: '#43372B',
   mineHit: '#B3261E',
   mineNumbers: ['#79A6FF', '#7FCB9B', '#FF7A88', '#C0A2FF', '#FFB45E', '#5FD0D6', '#F4EFE8', '#A69C90'],
+  paper: '#F0E6D0',
+  paperPeer: '#E0D0AC',
+  paperSame: '#C9BE86',
+  paperSelected: '#F0BE4C',
+  paperConflict: '#EFAE9E',
+  paperWrong: '#B3261E',
+  paperLine: '#C2AF8B',
+  paperBlockLine: '#5A3F22',
+  paperGiven: '#2A1C10',
+  paperOwn: '#1F4C9A',
+  paperNote: '#5E4C39',
+  onPaperWrong: '#FFFFFF',
+  paperHint: '#8CC79A',
+  paperBase: '#1D7A4C',
+  paperRemoved: '#C62A20',
 };
 
 /** Bóng đổ của thẻ (Android dùng elevation). */

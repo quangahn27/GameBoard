@@ -2,7 +2,7 @@
 
 Áp dụng cho game 1 người: [2048](luat-2048.md), [Sudoku](luat-sudoku.md), [dò mìn](luat-do-min.md).
 
-**Trạng thái:** đã có khung chung, 2048 (28/12/2026) và dò mìn (29/12/2026). Sudoku chưa làm. Tiến độ ở [checklist.md](checklist.md).
+**Trạng thái:** đã có khung chung, 2048 (28/12/2026), dò mìn và Sudoku (29/12/2026). Đợt 2 chưa làm. Tiến độ ở [checklist.md](checklist.md).
 
 ## 1. Chức năng
 
@@ -20,7 +20,7 @@
 
 ## 2. Quy tắc chung
 
-- **Chơi tiếp:** mỗi game giữ một ván dở. Thoát ra không hỏi, vì ván đã được lưu. Bấm "Bắt đầu" ván mới khi còn ván dở thì app hỏi lại.
+- **Chơi tiếp:** mỗi game giữ một ván dở. Ván chưa có thao tác nào thì không giữ. Thoát ra không hỏi, vì ván đã được lưu. Bấm "Bắt đầu" ván mới khi còn ván dở thì app hỏi lại.
 - **Đồng hồ:** đếm lên, dừng khi tạm dừng hoặc app xuống nền. Tạm dừng thì che bàn. Không dùng đồng hồ hai bên của game cờ.
 - **Kỷ lục thời gian** chỉ tính ván thắng, không dùng gợi ý, không bật "Báo sai ngay". Tính riêng cho từng độ khó và kiểu bàn.
 - Ván Sudoku, dò mìn bỏ giữa chừng thì không ghi vào kỷ lục hay thống kê.
@@ -55,7 +55,7 @@ Dùng `expo-sqlite` (bản khớp Expo SDK 58), hai bảng:
 | `saves` | `slot`, `version`, `summary`, `data`, `updated_at` | Ván dở, mỗi game một dòng (`slot` là id của game). `summary`: mô tả ngắn để hiện ở menu. `data`: JSON |
 | `results` | `id`, `game`, `board`, `won`, `score`, `best_tile`, `time_ms`, `clean`, `updated_at` | Mỗi ván một dòng. `board`: khóa của kỷ lục (cỡ bàn, độ khó, kiểu bàn). `clean`: không dùng trợ giúp |
 
-- Kỷ lục 2048 là điểm cao nhất; dò mìn (và Sudoku) là thời gian nhanh nhất trong các ván thắng có `clean`.
+- Kỷ lục 2048 là điểm cao nhất; dò mìn và Sudoku là thời gian nhanh nhất trong các ván thắng có `clean`.
 - Đổi cấu trúc bảng thì thêm một bước vào cuối `MIGRATIONS` trong `libs/storage/store.ts`, không sửa bước cũ: máy đã cài app chạy các bước còn thiếu, dữ liệu giữ nguyên.
 - Kỷ lục, thống kê và chuỗi ngày đều tính từ `results`, không lưu riêng.
 - Ván dở lưu sau mỗi nước. `version` (`saveVersion` trong danh mục game) khác bản app đang dùng thì bỏ ván dở, không làm app lỗi.
@@ -79,7 +79,7 @@ Khi muốn một trong ba thứ: bảng xếp hạng với người khác, giữ
 - Màn chính có nhóm thứ ba **"Giải đố"**.
 - Thẻ "Chơi nhanh": game vừa chơi là game giải đố có ván dở thì nút chính là "Chơi tiếp".
 - Màn thiết lập của game giải đố: độ khó / cỡ bàn, lựa chọn riêng, kỷ lục của mục đang chọn, luật chơi. **Không có** Đối thủ, Ván đầu bạn cầm, Bấm giờ. Còn ván dở thì nút là "Chơi tiếp" và "Ván mới".
-- Màn chơi: thanh tiêu đề, hàng thông số (điểm hoặc thời gian, kỷ lục), bàn, hàng nút. Không có thanh hai người chơi.
+- Màn chơi: thanh tiêu đề, hàng thông số (điểm hoặc thời gian, kỷ lục), bàn, hàng phím số (Sudoku), hàng nút. Không có thanh hai người chơi.
 
 ## 6. Mã nguồn
 
@@ -88,7 +88,7 @@ Khi muốn một trong ba thứ: bảng xếp hạng với người khác, giữ
 | `types/index.ts` | `GameInfo` có hai loại (`kind`): `match` (hai bên) và `solo` (một người) |
 | `constants/games.ts` | Nhóm "Giải đố". Game `solo` có thêm `saveVersion`, `difficulties` (nếu có mức khó), `record` (kỷ lục theo điểm hay thời gian) và `boardKey` (kỷ lục tính riêng theo gì) |
 | `components/setup/SetupScreen.tsx` | Chỉ hiện phần thiết lập đúng loại game |
-| `components/solo/` | `SoloLayout`: khung màn chơi. `BoardCover`: lớp phủ khi thắng / hết ván |
+| `components/solo/` | `SoloLayout`: khung màn chơi. `BoardCover`: lớp phủ khi thắng / hết ván / đang tạo đề |
 | `hooks/useSoloClock.ts` | Đồng hồ đếm lên: tạm dừng, tự dừng khi app xuống nền, về 0 khi sang ván mới |
 | `components/ui/Pause.tsx` | Nút tạm dừng và lớp che bàn, dùng chung với các game cờ có bấm giờ |
 | `hooks/useSoloInfo.ts` | Ván dở và kỷ lục cho màn chính, màn thiết lập; đọc lại mỗi khi màn hình hiện ra |

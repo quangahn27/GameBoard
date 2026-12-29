@@ -25,6 +25,8 @@ export function SoloLayout({
   renderBoard,
   cover,
   panHandlers,
+  noteLines = 1,
+  pad,
   controls,
   onBack,
 }: {
@@ -43,6 +45,10 @@ export function SoloLayout({
   cover?: ReactNode;
   /** Nhận thao tác vuốt ở cả vùng chơi, không chỉ trên bàn. */
   panHandlers?: GestureResponderHandlers;
+  /** Số dòng chừa sẵn cho ghi chú. Chữ dài hơn thì nhỏ lại, để bàn không co giãn khi đổi ghi chú. */
+  noteLines?: 1 | 2;
+  /** Hàng phím giữa bàn và các nút (Sudoku: phím số). */
+  pad?: ReactNode;
   /** Các nút dưới bàn. */
   controls: ReactNode;
   onBack: () => void;
@@ -71,11 +77,10 @@ export function SoloLayout({
           ))}
         </View>
         {note ? (
-          <View style={[styles.note, { backgroundColor: note.highlight ? t.primary : t.surfaceAlt }]}>
-            {/* Luôn một dòng: chữ dài thì nhỏ lại, để bàn không co giãn khi đổi ghi chú. */}
+          <View style={[styles.note, noteLines === 2 && styles.noteTall, { backgroundColor: note.highlight ? t.primary : t.surfaceAlt }]}>
             <Text
               style={[styles.noteText, { color: note.highlight ? t.primaryText : t.textMuted }]}
-              numberOfLines={1}
+              numberOfLines={noteLines}
               adjustsFontSizeToFit
               accessibilityLiveRegion="polite"
             >
@@ -94,6 +99,7 @@ export function SoloLayout({
           ) : null}
         </View>
       </View>
+      {pad}
       <View style={styles.controls}>{controls}</View>
     </Screen>
   );
@@ -106,6 +112,7 @@ const styles = StyleSheet.create({
   statLabel: { fontSize: FONT.caption, fontWeight: '700', letterSpacing: 1 },
   statValue: { fontSize: FONT.h2, fontWeight: '800', fontVariant: ['tabular-nums'] },
   note: { alignSelf: 'center', marginTop: SPACE.sm, marginHorizontal: SPACE.md, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.lg, paddingVertical: 6 },
+  noteTall: { height: 48, justifyContent: 'center', borderRadius: RADIUS.lg },
   noteText: { fontSize: FONT.small, fontWeight: '700', textAlign: 'center' },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   controls: { flexDirection: 'row', gap: SPACE.sm, paddingHorizontal: SPACE.md, paddingTop: SPACE.sm, paddingBottom: SPACE.sm },

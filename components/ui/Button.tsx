@@ -18,6 +18,7 @@ export function Button({
   icon,
   layout = 'row',
   disabled,
+  selected,
   style,
 }: {
   label: string;
@@ -26,6 +27,8 @@ export function Button({
   icon?: IconName;
   layout?: 'row' | 'stack';
   disabled?: boolean;
+  /** Nút bật / tắt: đang bật (cho trình đọc màn hình; màu thì chọn qua `variant`). */
+  selected?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
@@ -38,7 +41,7 @@ export function Button({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={{ disabled: !!disabled, selected }}
       style={({ pressed }) => [
         styles.button,
         stack && styles.stack,

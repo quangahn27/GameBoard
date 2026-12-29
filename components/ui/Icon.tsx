@@ -18,7 +18,9 @@ export type IconName =
   | 'trophy'
   | 'settings'
   | 'expand'
-  | 'tap';
+  | 'tap'
+  | 'erase'
+  | 'pencil';
 
 export function Icon({ name, size = 22, color, strokeWidth = 2 }: { name: IconName; size?: number; color: string; strokeWidth?: number }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -107,6 +109,18 @@ export function Icon({ name, size = 22, color, strokeWidth = 2 }: { name: IconNa
         <>
           <Circle cx={12} cy={12} r={3.5} fill={color} />
           <Circle cx={12} cy={12} r={8.5} {...p} />
+        </>
+      )}
+      {name === 'erase' && (
+        <>
+          <Path d="M9 19.5h11M4.2 14.6l9.4-9.4a2 2 0 0 1 2.8 0l3.4 3.4a2 2 0 0 1 0 2.8l-8.1 8.1H8.3l-4.1-4.1a.6.6 0 0 1 0-.8z" {...p} />
+          <Path d="M9 9.8l6 6" {...p} />
+        </>
+      )}
+      {name === 'pencil' && (
+        <>
+          <Path d="M4 20l1-4.2L16.2 4.6a1.8 1.8 0 0 1 2.6 0l.6.6a1.8 1.8 0 0 1 0 2.6L8.2 19z" {...p} />
+          <Path d="M14 6.8l3.2 3.2" {...p} />
         </>
       )}
       {name === 'expand' && <Path d="M6 9l6 6 6-6" {...p} />}

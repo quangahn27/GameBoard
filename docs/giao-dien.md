@@ -28,7 +28,7 @@ Màn hình chơi của game hai bên (`components/match/PlayLayout.tsx`), từ t
 5. Thanh của bạn (Người 1).
 6. Hàng nút có biểu tượng: Đi lại, Gợi ý, Hòa, Xin thua. Khi ván kết thúc, hàng này còn Đi lại và Ván tiếp.
 
-Màn hình chơi của game một người (`components/solo/SoloLayout.tsx`): thanh tiêu đề, hàng thông số (điểm hoặc thời gian, kỷ lục), dòng ghi chú, bàn trong khung gỗ, hàng nút. 2048 thắng hoặc hết ván thì hiện lớp phủ trên bàn (`BoardCover`); dò mìn thì ghi kết quả ở dòng ghi chú để còn xem lại bàn. Tạm dừng thì che bàn (`PauseCover`).
+Màn hình chơi của game một người (`components/solo/SoloLayout.tsx`): thanh tiêu đề, hàng thông số (điểm hoặc thời gian, kỷ lục), dòng ghi chú (Sudoku dành sẵn chỗ hai dòng để bàn không xê dịch khi hiện gợi ý dài), bàn trong khung gỗ, hàng phím số nếu có (`pad`), hàng nút. 2048 thắng hoặc hết ván thì hiện lớp phủ trên bàn (`BoardCover`); dò mìn và Sudoku thì ghi kết quả ở dòng ghi chú để còn xem lại bàn. Tạm dừng thì che bàn (`PauseCover`).
 
 ## 3. Cấu trúc thư mục
 

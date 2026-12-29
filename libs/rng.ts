@@ -1,5 +1,7 @@
+'worklet';
 // Bộ sinh số giả ngẫu nhiên có hạt (mulberry32), trạng thái là một số nguyên 32 bit nên lưu lại được cùng ván
 // chơi: cùng trạng thái thì ra cùng dãy số (docs/giai-do.md). Dùng cho game giải đố.
+// Chỉ thị 'worklet': tạo đề Sudoku chạy ở luồng riêng (libs/aiWorker.ts) cũng gọi tới.
 
 /** Trạng thái kế tiếp. */
 export function nextRng(state: number): number {

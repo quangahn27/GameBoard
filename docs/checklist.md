@@ -2,6 +2,29 @@
 
 Mỗi đợt nâng cấp một mục. Chỉ đánh dấu `[x]` khi đã làm xong **và** đã kiểm tra.
 
+## Game giải đố, đợt 1c: Sudoku (xong 29/12/2026)
+
+Theo [luat-sudoku.md](luat-sudoku.md).
+
+### 1. Engine
+
+- [x] Suy luận: 5 kỹ thuật, chấm bậc, đếm lời giải.
+- [x] Tạo đề 3 mức ở luồng riêng, đúng một lời giải, đối xứng, cùng hạt ra cùng đề.
+- [x] Gợi ý: ô sai trước, rồi ô điền được ngay, rồi chuỗi loại trừ đã bỏ bước thừa.
+- [x] Ván chơi: điền, xóa, ghi chú, Đi lại, số trùng, xem ô sai, mất quyền tính kỷ lục, lưu và đọc lại.
+
+### 2. Giao diện
+
+- [x] Bàn: ô đang chọn, hàng cột khối, cùng số, số trùng, ô sai, ghi chú, phần chỉ dẫn của gợi ý.
+- [x] Phím số kèm số lượng còn thiếu; hàng nút Đi lại, Xóa, Ghi chú, Gợi ý.
+- [x] Màn chơi: "Đang tạo đề…", đồng hồ, tạm dừng, kỷ lục, thắng, chơi tiếp ván dở.
+
+### 3. Kiểm tra và tài liệu
+
+- [x] Test theo mục 8 của file luật; typecheck; toàn bộ test.
+- [x] Chạy thử trên máy ảo: cả 3 mức, gợi ý từng loại, thắng, tạm dừng, tắt app rồi chơi tiếp, màn hình nhỏ; đo thời gian tạo đề.
+- [x] Cập nhật `luat-sudoku.md`, `giai-do.md`, `giao-dien.md`.
+
 ## Game giải đố, đợt 1b: dò mìn (xong 29/12/2026)
 
 Theo [luat-do-min.md](luat-do-min.md). Bàn dọc vừa màn hình: 9×9, 10×14, 12×18.

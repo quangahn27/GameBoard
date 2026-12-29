@@ -3,6 +3,7 @@
 // Thêm game: viết engine trong libs/engines/<id>/, component trong components/games/<id>/, rồi thêm
 // một mục ở đây và một mục ở components/games/index.tsx.
 import { CONFIGS } from '@/libs/engines/domin/engine';
+import { CLUES } from '@/libs/engines/sudoku/generate';
 import { formatNumber, formatTile } from '@/libs/format';
 import { tcLabel } from '@/libs/match/clock';
 import type { GameId, GameInfo, GameSettings } from '@/types';
@@ -232,6 +233,34 @@ export const GAMES: GameInfo[] = [
     ],
     rules: () =>
       'Mở hết các ô không có mìn là thắng, mở trúng mìn là thua. Số trên ô là số mìn trong 8 ô quanh nó; ô trống thì quanh nó không có mìn và các ô đó tự mở. Lần chạm đầu luôn an toàn. Chạm để mở; giữ 0,3 giây để cắm hoặc bỏ cờ ở ô bạn nghi có mìn (nút dưới bàn đổi hai thao tác này cho nhau). Chạm vào số đã đủ cờ quanh nó thì mở luôn các ô còn lại, cắm cờ sai thì có thể trúng mìn. Kỷ lục là thời gian thắng nhanh nhất, không tính ván có dùng gợi ý.',
+  },
+  {
+    id: 'sudoku',
+    title: 'Sudoku',
+    subtitle: 'Điền số 1 đến 9 bằng suy luận',
+    kind: 'solo',
+    group: 'puzzle',
+    defaults: base('', { difficulty: 'easy', variant: 'conflict' }),
+    saveVersion: 1,
+    record: { by: 'time' },
+    boardKey: (s) => s.difficulty,
+    difficulties: [
+      { value: 'easy', label: DIFFICULTY_LABEL.easy, note: `${CLUES.easy[0]} đến ${CLUES.easy[1]} ô cho sẵn, luôn có ô điền được ngay.` },
+      { value: 'medium', label: DIFFICULTY_LABEL.medium, note: `${CLUES.medium[0]} đến ${CLUES.medium[1]} ô cho sẵn, phải tìm lâu hơn.` },
+      { value: 'hard', label: DIFFICULTY_LABEL.hard, note: `${CLUES.hard[0]} đến ${CLUES.hard[1]} ô cho sẵn, có lúc phải loại trừ mới điền được.` },
+    ],
+    choices: [
+      {
+        key: 'variant',
+        label: 'Báo sai',
+        options: [
+          { value: 'conflict', label: 'Chỉ báo số trùng', note: 'Số trùng trong hàng, cột hoặc khối thì tô đỏ.' },
+          { value: 'instant', label: 'Báo sai ngay', tag: 'báo sai ngay', note: 'Số khác lời giải cũng tô đỏ ngay. Ván kiểu này không tính kỷ lục.' },
+        ],
+      },
+    ],
+    rules: () =>
+      'Điền số 1 đến 9 vào các ô trống sao cho mỗi hàng, mỗi cột và mỗi khối 3×3 có đủ 9 số, không số nào lặp lại. Mỗi đề có đúng một lời giải và luôn suy luận được, không cần đoán. Chạm ô rồi chạm số để điền; chạm lại số đó để xóa. Bật Ghi chú để ghi các số nhỏ còn phân vân. Điền sai không bị thua, chỉ cần sửa lại; Đi lại không giới hạn. Gợi ý chỉ ra ô điền được và nói lý do. Kỷ lục là thời gian thắng nhanh nhất của từng mức, không tính ván có bấm Gợi ý, Xem ô sai hoặc chơi kiểu Báo sai ngay.',
   },
 ];
 

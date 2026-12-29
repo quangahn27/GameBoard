@@ -73,7 +73,10 @@ test('có các file engine/AI được đánh dấu worklet', () => {
     'libs/engines/coganh/engine.ts',
     'libs/engines/colat/engine.ts',
     'libs/engines/oanquan/engine.ts',
+    'libs/engines/sudoku/generate.ts',
+    'libs/engines/sudoku/logic.ts',
     'libs/engines/xiangqi/engine.ts',
+    'libs/rng.ts',
   ]);
 });
 

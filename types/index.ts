@@ -1,7 +1,7 @@
 import type { Difficulty, MatchSettings } from '@/libs/match/session';
 import type { BestScore } from '@/libs/storage/store';
 
-export type GameId = 'caro' | 'chess' | 'xiangqi' | 'codam' | 'colat' | 'oanquan' | 'coganh' | 'coup' | 'g2048' | 'domin';
+export type GameId = 'caro' | 'chess' | 'xiangqi' | 'codam' | 'colat' | 'oanquan' | 'coganh' | 'coup' | 'g2048' | 'domin' | 'sudoku';
 
 /** Nhóm ở màn hình chính: cờ quốc tế, trò chơi dân gian, giải đố. */
 export type GameGroup = 'intl' | 'folk' | 'puzzle';

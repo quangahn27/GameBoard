@@ -23,6 +23,8 @@ import { G2048Icon } from './g2048/G2048Board';
 import { G2048Play } from './g2048/G2048Play';
 import { OAnQuanIcon } from './oanquan/OAnQuanBoard';
 import { OAnQuanPlay } from './oanquan/OAnQuanPlay';
+import { SudokuIcon } from './sudoku/SudokuBoard';
+import { SudokuPlay } from './sudoku/SudokuPlay';
 import { XiangqiPiece } from './xiangqi/XiangqiBoard';
 import { XiangqiPlay } from './xiangqi/XiangqiPlay';
 
@@ -59,4 +61,5 @@ export const GAME_UI: Record<GameId, GameUI> = {
   coup: { Icon: CoUpIcon, tint: ['#7E3554', '#331424'], Play: CoUpPlay },
   g2048: { Icon: G2048Icon, tint: ['#2B6C8F', '#0F2C3D'], Play: G2048Play },
   domin: { Icon: DominIcon, tint: ['#6B6459', '#292521'], Play: DominPlay },
+  sudoku: { Icon: SudokuIcon, tint: ['#7A7434', '#2E2B12'], Play: SudokuPlay },
 };
