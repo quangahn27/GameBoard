@@ -19,6 +19,7 @@ export function SoloLayout({
   title,
   subtitle,
   stats,
+  note,
   boardRatio = 1,
   renderBoard,
   cover,
@@ -29,6 +30,8 @@ export function SoloLayout({
   title: string;
   subtitle?: string;
   stats: Stat[];
+  /** Dòng ghi chú dưới hàng thông số; `highlight` khi có việc đáng chú ý (ví dụ vừa lên cấp). */
+  note?: { text: string; highlight?: boolean };
   /** Tỉ lệ cao / rộng của bàn. */
   boardRatio?: number;
   /** Vẽ bàn với chiều rộng đã tính sẵn (không gồm khung gỗ). */
@@ -64,6 +67,13 @@ export function SoloLayout({
             </View>
           ))}
         </View>
+        {note ? (
+          <View style={[styles.note, { backgroundColor: note.highlight ? t.primary : t.surfaceAlt }]}>
+            <Text style={[styles.noteText, { color: note.highlight ? t.primaryText : t.textMuted }]} accessibilityLiveRegion="polite">
+              {note.text}
+            </Text>
+          </View>
+        ) : null}
         <View style={styles.middle} onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
           {boardWidth > 0 ? (
             <BoardFrame>
@@ -86,6 +96,8 @@ const styles = StyleSheet.create({
   stat: { flex: 1, borderRadius: RADIUS.md, borderWidth: 1, paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, alignItems: 'center' },
   statLabel: { fontSize: FONT.caption, fontWeight: '700', letterSpacing: 1 },
   statValue: { fontSize: FONT.h2, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  note: { alignSelf: 'center', marginTop: SPACE.sm, borderRadius: RADIUS.pill, paddingHorizontal: SPACE.lg, paddingVertical: 6 },
+  noteText: { fontSize: FONT.small, fontWeight: '700', textAlign: 'center' },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   controls: { flexDirection: 'row', gap: SPACE.sm, paddingHorizontal: SPACE.md, paddingTop: SPACE.sm, paddingBottom: SPACE.sm },
 });

@@ -15,15 +15,17 @@ import {
   canUndo,
   continueGame,
   isFresh,
+  levelOf,
   maxTile,
   move,
   newGame,
   parseState,
+  spawnValue,
   statusOf,
   swipeDir,
   undo,
 } from '@/libs/engines/g2048/engine';
-import { formatNumber } from '@/libs/format';
+import { formatNumber, formatTile } from '@/libs/format';
 import { randomSeed } from '@/libs/rng';
 import { type GameResult, bestScore, clearSave, loadSave, newGameId, writeSave } from '@/libs/storage';
 import type { PlayProps, SoloGameInfo } from '@/types';
@@ -32,6 +34,8 @@ const GAME = 'g2048';
 const SAVE_VERSION = (gameInfo(GAME) as SoloGameInfo).saveVersion;
 /** Quãng vuốt tối thiểu (dp). */
 const SWIPE_MIN = 24;
+/** Thời gian tô sáng dòng "Lên cấp" (ms). */
+const LEVEL_UP_MS = 3000;
 
 interface View2048 {
   /** Mã của ván, để mỗi ván chỉ có một dòng kết quả. */
@@ -71,6 +75,21 @@ export function G2048Play({ settings, onBack }: PlayProps) {
 
   /** Kỷ lục của các ván khác; ván này vượt qua thì chính nó là kỷ lục. */
   const bestOther = useMemo(() => bestScore(GAME, board, id)?.score ?? 0, [board, id]);
+
+  // Lên cấp thì tô sáng dòng ghi chú vài giây. Đi lại, ván mới (cấp giảm hoặc giữ nguyên) thì tắt ngay.
+  const level = levelOf(state.cells);
+  const prevLevel = useRef(level);
+  const [leveledUp, setLeveledUp] = useState(false);
+  useEffect(() => {
+    const up = level > prevLevel.current;
+    prevLevel.current = level;
+    setLeveledUp(up);
+    if (!up) return;
+    const timer = setTimeout(() => setLeveledUp(false), LEVEL_UP_MS);
+    return () => clearTimeout(timer);
+  }, [level]);
+  const small = spawnValue(level);
+  const spawns = `Ô mới: ${formatTile(small)} hoặc ${formatTile(small * 2)}`;
 
   const swipe = (dir: Dir) =>
     setView((v) => {
@@ -118,9 +137,11 @@ export function G2048Play({ settings, onBack }: PlayProps) {
       title="2048"
       subtitle={`Bàn ${size}×${size}`}
       stats={[
+        { label: 'Cấp', value: String(level), highlight: leveledUp },
         { label: 'Điểm', value: formatNumber(score) },
         { label: 'Kỷ lục', value: formatNumber(Math.max(bestOther, score)), highlight: score > bestOther && bestOther > 0 },
       ]}
+      note={{ text: leveledUp ? `Lên cấp ${level}! ${spawns}` : spawns, highlight: leveledUp }}
       renderBoard={(width) => <G2048Board size={size} width={width} cells={state.cells} last={last} moveNo={moveNo} />}
       cover={
         status === 'won' ? (
@@ -129,7 +150,7 @@ export function G2048Play({ settings, onBack }: PlayProps) {
             <Button label="Ván mới" icon="replay" onPress={restart} />
           </BoardCover>
         ) : status === 'over' ? (
-          <BoardCover title="Hết nước" sub={`${formatNumber(score)} điểm · ô lớn nhất ${top}`} delayMs={MOVE_MS + 200}>
+          <BoardCover title="Hết nước" sub={`${formatNumber(score)} điểm · cấp ${level} · ô lớn nhất ${formatTile(top)}`} delayMs={MOVE_MS + 200}>
             <Button label="Ván mới" icon="replay" variant="primary" onPress={restart} />
             {undoable ? <Button label="Đi lại" icon="undo" onPress={doUndo} /> : null}
           </BoardCover>

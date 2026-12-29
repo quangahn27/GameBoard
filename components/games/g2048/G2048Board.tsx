@@ -1,34 +1,36 @@
-// Bàn 2048 và hoạt ảnh một nước (docs/luat-2048.md mục 5): các ô trượt tới chỗ mới, ô ghép phồng nhẹ, ô mới hiện dần.
+// Bàn 2048 và hoạt ảnh một nước (docs/luat-2048.md mục 6): các ô trượt tới chỗ mới, ô ghép và ô
+// được nâng theo cấp phồng nhẹ, ô mới hiện dần.
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Rect, Text as SvgText } from 'react-native-svg';
 
 import { useFlipAnim } from '@/hooks/useFlipAnim';
 import { useTheme } from '@/hooks/useTheme';
 import type { MoveResult } from '@/libs/engines/g2048/engine';
+import { formatTile } from '@/libs/format';
 
 const SLIDE_MS = 100;
 /** Cả nước: trượt xong ở nửa đầu, ô ghép và ô mới hiện ở nửa sau. */
 export const MOVE_MS = 2 * SLIDE_MS;
 
-/** Cỡ chữ theo cạnh ô, nhỏ dần khi số có nhiều chữ số. */
+/** Cỡ chữ theo cạnh ô, nhỏ dần khi số có nhiều chữ số (dài nhất là 524288, sau đó viết gọn). */
 const FONT_RATIO = [0.5, 0.5, 0.48, 0.4, 0.32, 0.27, 0.23];
 
 function useTileColor() {
   const t = useTheme();
-  return (value: number) => t.tiles[Math.min(Math.log2(value), t.tiles.length) - 1];
+  return (value: number) => t.tiles[(Math.log2(value) - 1) % t.tiles.length];
 }
 
 function TileFace({ value, size }: { value: number; size: number }) {
   const [bg, fg] = useTileColor()(value);
-  const digits = String(value).length;
+  const label = formatTile(value);
   return (
     <View style={[styles.face, { width: size, height: size, borderRadius: size * 0.1, backgroundColor: bg }]}>
       <Text
-        style={[styles.text, { color: fg, fontSize: size * (FONT_RATIO[digits] ?? 0.19) }]}
+        style={[styles.text, { color: fg, fontSize: size * FONT_RATIO[label.length] }]}
         allowFontScaling={false}
         numberOfLines={1}
       >
-        {value}
+        {label}
       </Text>
     </View>
   );
@@ -59,7 +61,10 @@ export function G2048Board({
   const pop = useFlipAnim(key, 1, MOVE_MS);
   const appear = pop.interpolate({ inputRange: [0, 0.49, 0.5, 1], outputRange: [0, 0, 1, 1] });
 
-  const rows = Array.from({ length: size }, (_, r) => cells.slice(r * size, (r + 1) * size).map((v) => v || 'trống').join(', '));
+  // Các ô đổi giá trị trong nước này. Hai ô ghép vào cùng một chỗ thì chỉ tính một lần.
+  const changed = last ? [...new Set([...last.slides.filter((s) => s.merged).map((s) => s.to), ...last.raised])] : [];
+
+  const rows = Array.from({ length: size }, (_, r) => cells.slice(r * size, (r + 1) * size).map((v) => (v ? formatTile(v) : 'trống')).join(', '));
   // pointerEvents="none": các ô được tạo lại sau mỗi nước. Nếu ngón tay đặt trên một ô vừa bị thay thì sự kiện nhấc
   // tay bị mất, và lần vuốt sau không được nhận. Để khung bên ngoài (không bao giờ bị thay) nhận chạm.
   return (
@@ -87,21 +92,18 @@ export function G2048Board({
               </Animated.View>
             );
           })}
-      {last
-        ? // Hai ô cùng ghép vào một chỗ thì vẽ ô ghép một lần.
-          [...new Set(last.slides.filter((s) => s.merged).map((s) => s.to))].map((to) => (
-            <Animated.View
-              key={`${moveNo}:m${to}`}
-              style={[
-                styles.cell,
-                at(to),
-                { opacity: appear, transform: [{ scale: pop.interpolate({ inputRange: [0, 0.5, 0.75, 1], outputRange: [1, 1, 1.12, 1] }) }] },
-              ]}
-            >
-              <TileFace value={cells[to]} size={tile} />
-            </Animated.View>
-          ))
-        : null}
+      {changed.map((to) => (
+        <Animated.View
+          key={`${moveNo}:m${to}`}
+          style={[
+            styles.cell,
+            at(to),
+            { opacity: appear, transform: [{ scale: pop.interpolate({ inputRange: [0, 0.5, 0.75, 1], outputRange: [1, 1, 1.12, 1] }) }] },
+          ]}
+        >
+          <TileFace value={cells[to]} size={tile} />
+        </Animated.View>
+      ))}
       {last ? (
         <Animated.View
           key={`${moveNo}:n`}

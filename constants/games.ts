@@ -2,7 +2,7 @@
 // Component của từng game (biểu tượng, màn hình chơi) ở components/games/index.tsx.
 // Thêm game: viết engine trong libs/engines/<id>/, component trong components/games/<id>/, rồi thêm
 // một mục ở đây và một mục ở components/games/index.tsx.
-import { formatNumber } from '@/libs/format';
+import { formatNumber, formatTile } from '@/libs/format';
 import { tcLabel } from '@/libs/match/clock';
 import type { GameId, GameInfo, GameSettings } from '@/types';
 
@@ -191,7 +191,7 @@ export const GAMES: GameInfo[] = [
     group: 'puzzle',
     defaults: base('', { mode: '4x4' }),
     saveVersion: 1,
-    bestLabel: (b) => `${formatNumber(b.score)} điểm · ô lớn nhất ${b.bestTile}`,
+    bestLabel: (b) => `${formatNumber(b.score)} điểm · ô lớn nhất ${formatTile(b.bestTile)}`,
     modes: {
       label: 'Bàn',
       options: [
@@ -200,7 +200,7 @@ export const GAMES: GameInfo[] = [
       ],
     },
     rules: () =>
-      'Vuốt lên, xuống, trái hoặc phải để trượt mọi ô về phía đó. Hai ô cùng số chạm nhau thì ghép thành một ô gấp đôi, và cộng số đó vào điểm; mỗi ô chỉ ghép một lần trong một nước. Sau mỗi nước có thêm một ô 2 (đôi khi là 4). Ghép được ô 2048 là thắng, rồi có thể chơi tiếp để lấy điểm cao hơn. Kín bàn mà không còn hai ô cạnh nhau cùng số thì hết ván. Mỗi ván được đi lại 3 lần.',
+      'Vuốt lên, xuống, trái hoặc phải để trượt mọi ô về phía đó. Hai ô cùng số chạm nhau thì ghép thành một ô gấp đôi, và cộng số đó vào điểm; mỗi ô chỉ ghép một lần trong một nước. Sau mỗi nước có thêm một ô mới: ở cấp 1 là 2 hoặc 4. Khi ô lớn nhất đạt 1024, 2048, 4096… thì lên một cấp: ô mới lớn gấp đôi, và các ô nhỏ hơn được nâng lên cho bằng. Ghép được ô 2048 là thắng, rồi có thể chơi tiếp để lên cấp cao hơn. Kín bàn mà không còn hai ô cạnh nhau cùng số thì hết ván. Mỗi ván được đi lại 3 lần.',
   },
 ];
 

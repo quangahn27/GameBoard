@@ -49,7 +49,10 @@ export interface Theme {
   // ── Game giải đố ──
   /** Lớp phủ lên bàn khi thắng / hết nước. */
   cover: string;
-  /** 2048: nền bàn, ô trống, và [nền, chữ] của ô 2, 4, 8… (lớn hơn nữa thì dùng màu cuối). */
+  /**
+   * 2048: nền bàn, ô trống, và [nền, chữ] của ô 2, 4, 8… Hết 16 màu thì quay lại màu đầu: ô nhỏ được nâng theo
+   * cấp nên trên bàn không có hai ô chênh nhau tới 16 bậc.
+   */
   tileBoard: string;
   tileEmpty: string;
   tiles: ReadonlyArray<readonly [bg: string, fg: string]>;

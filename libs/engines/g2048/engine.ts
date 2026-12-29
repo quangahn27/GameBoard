@@ -1,4 +1,4 @@
-// Luật 2048 (docs/luat-2048.md). Hàm thuần: mỗi nước trả về trạng thái mới, không sửa trạng thái cũ.
+// Luật 2048, ô mới tăng theo cấp (docs/luat-2048.md). Hàm thuần: mỗi nước trả về trạng thái mới, không sửa trạng thái cũ.
 import { nextRng, rngValue } from '../../rng.ts';
 
 export type Size = 4 | 5;
@@ -7,6 +7,8 @@ export const DIRS: readonly Dir[] = ['up', 'right', 'down', 'left'];
 
 export const GOAL = 2048;
 export const MAX_UNDO = 3;
+/** Ô lớn nhất đạt mốc này thì lên cấp 2; sau đó cứ gấp đôi là lên một cấp. */
+export const FIRST_LEVEL_UP = 1024;
 
 /** Phần của ván được lùi lại khi bấm "Đi lại". */
 interface Snapshot {
@@ -42,13 +44,28 @@ export interface Slide {
 export interface MoveResult {
   state: State;
   slides: Slide[];
+  /** Các ô được nâng lên giá trị nhỏ nhất của cấp (sau khi trượt, trước khi thêm ô mới). */
+  raised: number[];
   /** Ô mới thêm sau khi trượt. */
   spawn: { cell: number; value: number };
   /** Điểm cộng thêm trong nước này. */
   gained: number;
 }
 
-/** Thêm một ô 2 (90%) hoặc 4 (10%) vào một ô trống ngẫu nhiên. `cells` bị sửa tại chỗ. */
+export const maxTile = (cells: number[]): number => cells.reduce((a, b) => (b > a ? b : a), 0);
+
+/** Cấp, tính từ ô lớn nhất trên bàn: dưới 1024 là cấp 1, 1024 là cấp 2, 2048 là cấp 3… */
+export function levelOf(cells: number[]): number {
+  return Math.max(1, Math.log2(maxTile(cells) / FIRST_LEVEL_UP) + 2);
+}
+
+/** Giá trị nhỏ của ô mới ở một cấp (90%); giá trị lớn gấp đôi (10%). Cấp 1: 2 và 4, cấp 2: 4 và 8… */
+export const spawnValue = (level: number): number => 2 ** level;
+
+/**
+ * Thêm một ô mới theo cấp hiện tại của bàn vào một ô trống ngẫu nhiên: giá trị nhỏ (90%) hoặc gấp đôi (10%).
+ * `cells` bị sửa tại chỗ.
+ */
 function addTile(cells: number[], rng: number): { cell: number; value: number; rng: number } {
   const empty: number[] = [];
   cells.forEach((v, i) => {
@@ -56,7 +73,8 @@ function addTile(cells: number[], rng: number): { cell: number; value: number; r
   });
   const r1 = nextRng(rng);
   const r2 = nextRng(r1);
-  const value = rngValue(r1) < 0.9 ? 2 : 4;
+  const small = spawnValue(levelOf(cells));
+  const value = rngValue(r1) < 0.9 ? small : small * 2;
   const cell = empty[Math.floor(rngValue(r2) * empty.length)];
   cells[cell] = value;
   return { cell, value, rng: r2 };
@@ -131,8 +149,6 @@ export function statusOf(s: State): Status {
   return hasMoves(s.cells, s.size) ? 'playing' : 'over';
 }
 
-export const maxTile = (cells: number[]): number => cells.reduce((a, b) => (b > a ? b : a), 0);
-
 const snapshot = (s: State): Snapshot => ({
   cells: s.cells,
   score: s.score,
@@ -146,6 +162,15 @@ export function move(s: State, dir: Dir): MoveResult | null {
   if (statusOf(s) !== 'playing') return null;
   const r = slide(s.cells, s.size, dir);
   if (!r.moved) return null;
+  // Nâng các ô nhỏ hơn giá trị nhỏ nhất của cấp: không còn ô mới nào cùng số với chúng, để lại thì kẹt mãi trên bàn.
+  const small = spawnValue(levelOf(r.cells));
+  const raised: number[] = [];
+  r.cells.forEach((v, i) => {
+    if (v && v < small) {
+      r.cells[i] = small;
+      raised.push(i);
+    }
+  });
   const spawn = addTile(r.cells, s.rng);
   return {
     state: {
@@ -160,6 +185,7 @@ export function move(s: State, dir: Dir): MoveResult | null {
       history: s.undoLeft > 0 ? [...s.history, snapshot(s)].slice(-s.undoLeft) : [],
     },
     slides: r.slides,
+    raised,
     spawn: { cell: spawn.cell, value: spawn.value },
     gained: r.gained,
   };

@@ -2,7 +2,19 @@
 
 Mỗi đợt nâng cấp một mục. Chỉ đánh dấu `[x]` khi đã làm xong **và** đã kiểm tra.
 
-## Game giải đố, đợt 1a: khung chung và 2048 (bắt đầu 28/12/2026)
+## 2048: ô mới tăng theo cấp (xong 29/12/2026)
+
+**Yêu cầu:** chơi lên cao mà ô mới vẫn chỉ là 2 và 4 thì quá lâu. Giá trị ô mới phải tăng theo cấp.
+
+**Cách làm:** ô lớn nhất đạt 1024, 2048, 4096… thì lên một cấp, ô mới gấp đôi. Các ô nhỏ còn sót được nâng theo để không bị kẹt ([luat-2048.md](luat-2048.md) mục 3).
+
+- [x] Engine: tính cấp, ô mới theo cấp, nâng ô nhỏ; đi lại qua lúc lên cấp vẫn đúng; ván đã lưu từ bản trước vẫn mở được.
+- [x] Màn chơi: hiện cấp và giá trị ô mới, báo khi lên cấp, hoạt ảnh ô được nâng.
+- [x] Số từ 1 triệu trở lên viết gọn (1M), màu ô không bị trùng ở cấp cao.
+- [x] Test, typecheck, chạy thử trên máy ảo.
+- [x] Cập nhật luật trong app và `luat-2048.md`.
+
+## Game giải đố, đợt 1a: khung chung và 2048 (xong 29/12/2026)
 
 **Yêu cầu:** app có nhiều loại game, không chỉ cờ. Bắt đầu với 2048, sau đó dò mìn và Sudoku ([giai-do.md](giai-do.md)).
 
@@ -33,7 +45,7 @@ Mỗi đợt nâng cấp một mục. Chỉ đánh dấu `[x]` khi đã làm xon
 - [x] `yarn typecheck` và toàn bộ `yarn test`.
 - [x] Chạy thử bản debug trên máy ảo: vuốt 4 hướng, vuốt nhanh liên tục, đi lại, thắng, hết nước, ván mới, tắt app rồi chơi tiếp, bàn 5×5; caro vẫn chạy như cũ.
 - [x] Build APK release (đã ký, 31 MB).
-- [ ] Chạy thử bản release. Máy ảo đang cài bản debug, khác chữ ký, nên phải gỡ bản debug trước.
+- [x] Chạy thử bản release trên một máy ảo riêng: chơi 2048, tắt app rồi chơi tiếp, mở cờ vua.
 - [x] Cập nhật `giai-do.md`, `giao-dien.md`.
 
 Đồng hồ đếm lên và tạm dừng làm cùng dò mìn, vì 2048 không dùng.

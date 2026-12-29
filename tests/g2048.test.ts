@@ -1,4 +1,4 @@
-// Test luật 2048 (docs/luat-2048.md mục 7).
+// Test luật 2048 (docs/luat-2048.md mục 8).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -10,18 +10,19 @@ import {
   canUndo,
   continueGame,
   hasMoves,
+  levelOf,
   maxTile,
   move,
   newGame,
   parseState,
+  spawnValue,
   statusOf,
   swipeDir,
   undo,
 } from '../libs/engines/g2048/engine.ts';
 import { nextRng, rngValue } from '../libs/rng.ts';
-import { formatNumber } from '../libs/format.ts';
+import { formatNumber, formatTile } from '../libs/format.ts';
 
-const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 const withCells = (cells: number[], over: Partial<State> = {}): State => ({
   ...newGame(cells.length === 25 ? 5 : 4, 1),
   cells,
@@ -130,10 +131,13 @@ test('vuốt không ô nào nhúc nhích: không phải nước đi', () => {
   assert.ok(move(s, 'down'));
 });
 
-test('ván ngẫu nhiên: tổng ô tăng đúng ô mới, điểm khớp, ô trượt khớp bàn, không sửa trạng thái cũ', () => {
+test('ván ngẫu nhiên: ô trượt, ô nâng và ô mới dựng lại đúng bàn, điểm khớp, không sửa trạng thái cũ', () => {
+  let levelUps = 0;
   for (const size of [4, 5] as const)
     for (let seed = 0; seed < 60; seed++) {
       let s = newGame(size, seed);
+      // Một nửa số ván bắt đầu sẵn ở gần mốc lên cấp, để đi qua nhiều cấp.
+      if (seed % 2) s = { ...s, cells: s.cells.map((v, i) => (i < 2 ? 512 : v)) };
       let rng = seed ^ 0x5bd1;
       for (let n = 0; n < 2000 && statusOf(s) !== 'over'; n++) {
         if (statusOf(s) === 'won') s = continueGame(s);
@@ -143,7 +147,6 @@ test('ván ngẫu nhiên: tổng ô tăng đúng ô mới, điểm khớp, ô tr
         const r = move(s, dir);
         assert.equal(JSON.stringify(s), before);
         if (!r) continue;
-        assert.equal(sum(r.state.cells), sum(s.cells) + r.spawn.value);
         assert.equal(r.state.score, s.score + r.gained);
         assert.equal(r.slides.length, s.cells.filter((v) => v).length);
         // Dựng lại bàn từ danh sách ô trượt và ô mới.
@@ -152,13 +155,21 @@ test('ván ngẫu nhiên: tổng ô tăng đúng ô mới, điểm khớp, ô tr
           assert.equal(s.cells[x.from], x.value);
           built[x.to] += x.value;
         }
+        const small = spawnValue(levelOf(r.state.cells));
+        assert.deepEqual(r.raised, built.flatMap((v, i) => (v && v < small ? [i] : [])));
+        for (const i of r.raised) built[i] = small;
+        assert.equal(built[r.spawn.cell], 0);
+        assert.ok(r.spawn.value === small || r.spawn.value === 2 * small);
         built[r.spawn.cell] = r.spawn.value;
         assert.deepEqual(built, r.state.cells);
+        assert.ok(r.state.cells.every((v) => !v || v >= small), 'không còn ô nhỏ hơn ô mới');
+        if (levelOf(r.state.cells) > levelOf(s.cells)) levelUps++;
         s = r.state;
       }
       assert.equal(statusOf(s), 'over', 'vuốt ngẫu nhiên phải tới lúc hết nước');
       assert.ok(DIRS.every((d) => move(s, d) === null));
     }
+  assert.ok(levelUps > 30, `số lần lên cấp: ${levelUps}`);
 });
 
 test('kín bàn nhưng còn cặp cạnh nhau cùng số: chưa kết thúc', () => {
@@ -271,6 +282,64 @@ test('hướng vuốt theo trục đi xa hơn, chưa đủ xa thì chưa tính',
   assert.equal(swipeDir(5, 40, 24), 'down');
   assert.equal(swipeDir(5, -40, 24), 'up');
   assert.equal(swipeDir(20, -20, 24), null);
+});
+
+test('cấp theo ô lớn nhất: ô mới gấp đôi mỗi cấp', () => {
+  const table: Array<[max: number, level: number, small: number]> = [
+    [2, 1, 2],
+    [512, 1, 2],
+    [1024, 2, 4],
+    [2048, 3, 8],
+    [4096, 4, 16],
+    [131072, 9, 512],
+    [2 ** 40, 32, 2 ** 32],
+  ];
+  for (const [max, level, small] of table) {
+    assert.equal(levelOf([0, 2, max, 0]), level, `ô ${max}`);
+    assert.equal(spawnValue(level), small);
+  }
+});
+
+test('lên cấp: ô nhỏ được nâng, không cộng điểm; đi lại thì về đúng cấp và ô cũ', () => {
+  const s = withCells([512, 512, 0, 0, 2, 0, 0, 0, 4, 8, 0, 0, 2, 2, 0, 0], { score: 5000 });
+  const r = move(s, 'left');
+  assert.ok(r);
+  assert.equal(r.gained, 1024 + 4);
+  assert.equal(r.state.score, 5000 + 1028);
+  assert.deepEqual(r.raised, [4]);
+  const cells = r.state.cells.slice();
+  cells[r.spawn.cell] = 0;
+  assert.deepEqual(cells, [1024, 0, 0, 0, 4, 0, 0, 0, 4, 8, 0, 0, 4, 0, 0, 0]);
+  assert.ok(r.spawn.value === 4 || r.spawn.value === 8);
+  const back = undo(r.state);
+  assert.deepEqual(back.cells, s.cells);
+  assert.equal(levelOf(back.cells), 1);
+  assert.deepEqual(move(back, 'left')?.state.cells, r.state.cells);
+});
+
+test('ván lưu từ bản trước (ô 2 còn trên bàn có ô 1024): mở được, nước sau thì ô nhỏ được nâng', () => {
+  const old = JSON.parse(JSON.stringify(withCells([1024, 2, 0, 0, 0, 4, 2, 0, ...new Array<number>(8).fill(0)])));
+  const s = parseState(old);
+  assert.ok(s);
+  const r = move(s, 'down');
+  assert.ok(r);
+  assert.ok(r.state.cells.every((v) => !v || v >= 4));
+});
+
+test('tỉ lệ ô mới ở cấp cao: khoảng 90% giá trị nhỏ', () => {
+  const N = 5000;
+  let small = 0;
+  for (let seed = 0; seed < N; seed++) {
+    const r = move(withCells([0, 4096, ...new Array<number>(14).fill(0)], { rng: seed * 7919, reached: true, continued: true }), 'left');
+    assert.ok(r && (r.spawn.value === 16 || r.spawn.value === 32));
+    if (r.spawn.value === 16) small++;
+  }
+  assert.ok(Math.abs(small / N - 0.9) < 0.02, `${small / N}`);
+});
+
+test('số trên ô viết gọn từ 1 triệu, không ô nào dài quá 6 ký tự', () => {
+  assert.deepEqual([2, 131072, 524288, 2 ** 20, 2 ** 29, 2 ** 30, 2 ** 40, 2 ** 52].map(formatTile), ['2', '131072', '524288', '1M', '512M', '1G', '1T', '4P']);
+  for (let e = 1; e <= 52; e++) assert.ok(formatTile(2 ** e).length <= 6);
 });
 
 test('maxTile và định dạng số', () => {
